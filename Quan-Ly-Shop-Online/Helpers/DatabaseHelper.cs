@@ -3,11 +3,24 @@ using Microsoft.Data.SqlClient;
 
 namespace Quan_Ly_Shop_Online.Data {
     public static class DatabaseHelper {
-        private static readonly string connectionString = @"Data Source=localhost;Initial Catalog=ShopLocalDb;Integrated Security=True;Encrypt=True;TrustServerCertificate=True;";
+        private static string _connectionString = string.Empty;
+        private static string ConnectionString {
+            get {
+                if (string.IsNullOrWhiteSpace(_connectionString))
+                    throw new ArgumentException("_connectionString cannot be empty.");
+                return _connectionString;
+            }
+        }
+
+        public static void Initialize(string? connectionString) {
+            if (string.IsNullOrWhiteSpace(connectionString))
+                throw new ArgumentException("_connectionString cannot be empty.");
+            _connectionString = connectionString;
+        }
 
         // Hàm truy vấn (Dùng cho SELECT) trả về kết quả là một DataTable
         public static DataTable ExecuteQuery(string query, SqlParameter[]? parameters = null) {
-            using (SqlConnection conn = new SqlConnection(connectionString)) {
+            using (SqlConnection conn = new SqlConnection(ConnectionString)) {
                 using (SqlCommand cmd = new SqlCommand(query, conn)) {
                     if (parameters != null) 
                         cmd.Parameters.AddRange(parameters);
@@ -29,7 +42,7 @@ namespace Quan_Ly_Shop_Online.Data {
 
         // Hàm truy vấn trả về một giá trị duy nhất của hàng và cột đầu tiên
         public static object? ExecuteScalar(string query, SqlParameter[]? parameters = null) {
-            using (SqlConnection conn = new SqlConnection(connectionString)) {
+            using (SqlConnection conn = new SqlConnection(ConnectionString)) {
                 using (SqlCommand cmd = new SqlCommand(query, conn)) {
                     if (parameters != null) 
                         cmd.Parameters.AddRange(parameters);
@@ -48,7 +61,7 @@ namespace Quan_Ly_Shop_Online.Data {
 
         // Hàm thực thi (Dùng cho INSERT, UPDATE, DELETE)
         public static int ExecuteNonQuery(string query, SqlParameter[] parameters) {
-            using (SqlConnection conn = new SqlConnection(connectionString)) {
+            using (SqlConnection conn = new SqlConnection(ConnectionString)) {
                 using (SqlCommand cmd = new SqlCommand(query, conn)) {
                     if (parameters != null)
                         cmd.Parameters.AddRange(parameters);
