@@ -1,4 +1,3 @@
 <Solution>
   <Project Path="Quan-Ly-Shop-Online/Quan-Ly-Shop-Online.csproj" />
-  <Project Path="tests/EmployeeManagement.SmokeTests/EmployeeManagement.SmokeTests.csproj" />
 </Solution>
