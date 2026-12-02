@@ -52,7 +52,11 @@ namespace Quan_Ly_Shop_Online.Views {
         }
 
         private void OnLoginSuccess(object? sender, EventArgs e) {
-            var mainWindow = new MainWindow();
+            if (_viewModel?.AuthenticatedUser is not { } user)
+                return;
+
+            var mainWindow = new MainWindow(user);
+            Application.Current.MainWindow = mainWindow;
             mainWindow.Show();
 
             this.Close();

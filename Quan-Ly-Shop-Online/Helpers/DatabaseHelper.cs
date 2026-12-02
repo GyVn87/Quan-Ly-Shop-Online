@@ -18,6 +18,15 @@ namespace Quan_Ly_Shop_Online.Data {
             _connectionString = connectionString;
         }
 
+        internal static T ExecuteTransaction<T>(Func<SqlConnection, SqlTransaction, T> action) {
+            using var connection = new SqlConnection(ConnectionString);
+            connection.Open();
+            using var transaction = connection.BeginTransaction(IsolationLevel.Serializable);
+            T result = action(connection, transaction);
+            transaction.Commit();
+            return result;
+        }
+
         // Hàm truy vấn (Dùng cho SELECT) trả về kết quả là một DataTable
         public static DataTable ExecuteQuery(string query, SqlParameter[]? parameters = null) {
             using (SqlConnection conn = new SqlConnection(ConnectionString)) {

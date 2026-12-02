@@ -2,10 +2,7 @@
 using Quan_Ly_Shop_Online.Data;
 using Quan_Ly_Shop_Online.Events;
 using Quan_Ly_Shop_Online.Models;
-using System;
-using System.Collections.Generic;
 using System.Data;
-using System.Text;
 
 namespace Quan_Ly_Shop_Online.Repositories {
     public class ProductRepository {
