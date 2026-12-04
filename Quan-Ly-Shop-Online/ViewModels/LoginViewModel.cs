@@ -1,109 +1,70 @@
-﻿using Microsoft.Data.SqlClient;
-using System.Data;
-using Quan_Ly_Shop_Online.Data;
+using Microsoft.Data.SqlClient;
 using System.Windows.Input;
-using System.Windows;
-using Quan_Ly_Shop_Online.Helpers;
-using System.Transactions;
+using Quan_Ly_Shop_Online.Models;
+using Quan_Ly_Shop_Online.Repositories;
 
-namespace Quan_Ly_Shop_Online.ViewModels {
-    public class LoginViewModel : ViewModelBase {
-        // Fields
-        private string _username = String.Empty;
-        private string _password = String.Empty;
-        private string _errorMessage = String.Empty;
-        public event EventHandler? LoginSuccess;
+namespace Quan_Ly_Shop_Online.ViewModels;
 
-        // Properties
-        public string Username {
-            get => _username;
-            set {
-                _username = value;
-                OnPropertyChanged();
-            }
+public class LoginViewModel : ViewModelBase {
+    private readonly UserRepository _userRepository = new();
+    private string _username = string.Empty;
+    private string _password = string.Empty;
+    private string _errorMessage = string.Empty;
+
+    public LoginViewModel() {
+        LoginCommand = new RelayCommand(ExecuteLogin, CanExecuteLogin);
+        try {
+            _userRepository.EnsureInitialAdmin();
         }
-
-        public string Password {
-            get => _password;
-            set {
-                _password = value;
-                OnPropertyChanged();
-            }
+        catch (SqlException) {
+            ErrorMessage = "Không thể kết nối cơ sở dữ liệu. Vui lòng kiểm tra và thử lại.";
         }
+    }
 
-        public string ErrorMessage {
-            get => _errorMessage;
-            set {
-                _errorMessage = value;
-                OnPropertyChanged();
-            }
+    public event EventHandler? LoginSuccess;
+    public UserModel? AuthenticatedUser { get; private set; }
+    public ICommand LoginCommand { get; }
+
+    public string Username {
+        get => _username;
+        set {
+            _username = value;
+            OnPropertyChanged();
         }
+    }
 
-        // Commands
-        public ICommand LoginCommand { get; }
-
-        // Constructors
-        public LoginViewModel() {
-            LoginCommand = new RelayCommand(ExecuteLogin, CanExecuteLogin);
-            AddAdminAccount();
+    public string Password {
+        get => _password;
+        set {
+            _password = value;
+            OnPropertyChanged();
         }
+    }
 
-        // Methods
-        private bool CanExecuteLogin(object obj) {
-            return !string.IsNullOrEmpty(Username) && !string.IsNullOrEmpty(Password) &&
-                   Username.Length >= 3 && Password.Length >= 3;
+    public string ErrorMessage {
+        get => _errorMessage;
+        private set {
+            _errorMessage = value;
+            OnPropertyChanged();
         }
+    }
 
-        private void ExecuteLogin(object obj) {
-            const string query = "SELECT PasswordHash " +
-                                 "FROM Users " +
-                                 "WHERE Username COLLATE Latin1_General_CS_AS = @username";
-            SqlParameter[] queryParameters = {
-                new("@username", Username)
-            };
+    private bool CanExecuteLogin(object parameter) => Username.Trim().Length >= 3 && Password.Length >= 3;
 
-            object? result = DatabaseHelper.ExecuteScalar(query, queryParameters);
-
-            if (result is null) {
-                FailToLogin();
+    private void ExecuteLogin(object parameter) {
+        AuthenticatedUser = null;
+        ErrorMessage = string.Empty;
+        try {
+            AuthenticatedUser = _userRepository.Authenticate(Username.Trim(), Password);
+            if (AuthenticatedUser is null) {
+                ErrorMessage = "Tên đăng nhập hoặc mật khẩu có thể đã sai, xin vui lòng đăng nhập lại!";
                 return;
             }
-
-            string storedPassword = result.ToString() ?? string.Empty;
-            if (!PasswordHashHelper.VerifyPassword(Password, storedPassword)) {
-                FailToLogin();
-                return;
-            }
-
+            Password = string.Empty;
             LoginSuccess?.Invoke(this, EventArgs.Empty);
         }
-
-        private void FailToLogin() {
-            ErrorMessage = "Tên đăng nhập hoặc mật khẩu có thể đã sai, xin vui lòng đăng nhập lại!";
-        }
-
-        // Hàm tạm thời
-        private static void AddAdminAccount() {
-            string adminUsername = "Admin";
-            string rawPassword = "123"; // chỉ dùng cho việc test
-            string hashedPassword = PasswordHashHelper.HashPassword(rawPassword);
-
-            string addQuery = "INSERT INTO Users (Username, PasswordHash, Role) " +
-                              "VALUES (@username, @password, @role)";
-            SqlParameter[] addQueryParameters = {
-                new("@username", adminUsername),
-                new("@password", hashedPassword),
-                new("@role", "Admin")
-            };
-
-            string deleteQuery = "DELETE FROM Users " +
-                                 "WHERE Username = @username";
-            SqlParameter[] deleteQueryParameters = {
-                new("@username", adminUsername),
-            };
-
-            DatabaseHelper.ExecuteNonQuery(deleteQuery, deleteQueryParameters);
-            DatabaseHelper.ExecuteNonQuery(addQuery, addQueryParameters);
+        catch (SqlException) {
+            ErrorMessage = "Không thể đăng nhập. Vui lòng kiểm tra kết nối cơ sở dữ liệu và thử lại.";
         }
     }
 }

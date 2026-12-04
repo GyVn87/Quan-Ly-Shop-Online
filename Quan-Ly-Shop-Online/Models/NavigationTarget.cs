@@ -4,6 +4,5 @@ public enum NavigationTarget {
     Dashboard,
     Goods,
     Orders,
-    Employees,
-    Categories
+    Employees
 }

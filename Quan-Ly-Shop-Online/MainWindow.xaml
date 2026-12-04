@@ -1,7 +1,6 @@
 ﻿<Window x:Class="Quan_Ly_Shop_Online.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        xmlns:viewModels="clr-namespace:Quan_Ly_Shop_Online.ViewModels"
         xmlns:views="clr-namespace:Quan_Ly_Shop_Online.Views"
         Title="Quản lý Shop"
         Width="1280"
@@ -9,10 +8,6 @@
         MinWidth="1024"
         MinHeight="680"
         WindowStartupLocation="CenterScreen">
-    <Window.DataContext>
-        <viewModels:MainViewModel />
-    </Window.DataContext>
-
     <Grid>
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="252" />

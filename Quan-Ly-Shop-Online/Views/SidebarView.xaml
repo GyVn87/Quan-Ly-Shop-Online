@@ -71,20 +71,7 @@
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
 
-            <Border Grid.Row="2" 
-                    Padding="12"
-                    Background="#EFF6FF"
-                    CornerRadius="8">
-                <StackPanel>
-                    <TextBlock FontWeight="SemiBold"
-                               Foreground="{StaticResource PrimaryBrush}"
-                               Text="Phiên bản demo" />
-                    <TextBlock Margin="0,3,0,0"
-                               Foreground="{StaticResource TextSecondaryBrush}" 
-                               Text="Dữ liệu hiện là mẫu."
-                               TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
+            
         </Grid>
     </Border>
 </UserControl>
