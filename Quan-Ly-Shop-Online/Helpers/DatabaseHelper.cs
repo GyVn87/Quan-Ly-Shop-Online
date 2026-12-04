@@ -22,9 +22,15 @@ namespace Quan_Ly_Shop_Online.Data {
             using var connection = new SqlConnection(ConnectionString);
             connection.Open();
             using var transaction = connection.BeginTransaction(IsolationLevel.Serializable);
-            T result = action(connection, transaction);
-            transaction.Commit();
-            return result;
+            try {
+                T result = action(connection, transaction);
+                transaction.Commit();
+                return result;
+            }
+            catch {
+                transaction.Rollback();
+                throw;
+            }
         }
 
         // Hàm truy vấn (Dùng cho SELECT) trả về kết quả là một DataTable

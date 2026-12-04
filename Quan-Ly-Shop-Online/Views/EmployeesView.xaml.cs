@@ -31,7 +31,6 @@ public partial class EmployeesView : UserControl {
         var editor = new EmployeeEditorViewModel(_viewModel.Repository, _viewModel.CurrentUser, employee);
         var dialog = new EmployeeEditorView(editor) { Owner = Window.GetWindow(this) };
         dialog.ShowDialog();
-        // Also refresh after cancel, in case access changed while the dialog was open.
         _viewModel.Reload();
     }
 

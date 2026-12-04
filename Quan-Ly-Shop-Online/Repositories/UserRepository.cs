@@ -23,7 +23,6 @@ public class UserRepository {
         if (!PasswordHashHelper.VerifyPassword(password, hash))
             return null;
 
-        // Only identity and role leave the authentication boundary.
         return ReadUser(row);
     }
 
