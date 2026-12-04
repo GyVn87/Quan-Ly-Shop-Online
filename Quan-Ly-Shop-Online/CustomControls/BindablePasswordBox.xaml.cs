@@ -22,7 +22,7 @@ namespace Quan_Ly_Shop_Online.CustomControls {
                 nameof(Password),
                 typeof(string),
                 typeof(BindablePasswordBox),
-                new PropertyMetadata(string.Empty)
+                new PropertyMetadata(string.Empty, OnPasswordChanged)
             );
 
         // Properties
@@ -37,7 +37,15 @@ namespace Quan_Ly_Shop_Online.CustomControls {
         }
 
         private void OnPasswordChange(object sender, RoutedEventArgs e) {
-            Password = BindablePasswordBoxControl.Password;
+            SetCurrentValue(PasswordProperty, BindablePasswordBoxControl.Password);
+        }
+
+        private static void OnPasswordChanged(DependencyObject sender, DependencyPropertyChangedEventArgs e) {
+            var control = (BindablePasswordBox)sender;
+            if (control.BindablePasswordBoxControl is not null
+                && control.BindablePasswordBoxControl.Password != (string)e.NewValue) {
+                control.BindablePasswordBoxControl.Password = (string)e.NewValue;
+            }
         }
     }
 }

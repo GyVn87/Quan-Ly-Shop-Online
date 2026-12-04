@@ -15,6 +15,9 @@
             <DataTemplate DataType="{x:Type viewModels:GoodsViewModel}">
                 <views:GoodsView />
             </DataTemplate>
+            <DataTemplate DataType="{x:Type viewModels:EmployeesViewModel}">
+                <views:EmployeesView />
+            </DataTemplate>
         </ResourceDictionary>
     </Application.Resources>
 </Application>

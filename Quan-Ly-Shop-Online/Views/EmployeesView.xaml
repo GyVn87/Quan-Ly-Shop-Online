@@ -1,0 +1,178 @@
+<UserControl x:Class="Quan_Ly_Shop_Online.Views.EmployeesView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <Style x:Key="AccountCellTextStyle" TargetType="TextBlock">
+            <Setter Property="Margin" Value="12,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+        </Style>
+    </UserControl.Resources>
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Grid Margin="36">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Margin="0,0,12,0">
+                    <TextBlock FontSize="30" FontWeight="SemiBold"
+                               Foreground="{StaticResource TextPrimaryBrush}" Text="Nhân viên" />
+                    <TextBlock Margin="0,6,0,0" TextWrapping="Wrap"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               Text="Quản lý tài khoản và phân quyền cho nhân viên cửa hàng." />
+                </StackPanel>
+                <Button Grid.Column="1" VerticalAlignment="Center"
+                        Content="＋  Thêm nhân viên" Command="{Binding AddEmployeeCommand}"
+                        Style="{StaticResource PrimaryButtonStyle}" />
+            </Grid>
+            <UniformGrid Grid.Row="1" Margin="0,24,0,22" Columns="3">
+                <Border Margin="0,0,14,0" Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Foreground="{StaticResource TextSecondaryBrush}" Text="Tổng tài khoản" />
+                        <TextBlock Margin="0,7,0,0" FontSize="27" FontWeight="SemiBold" Text="{Binding TotalCount}" />
+                    </StackPanel>
+                </Border>
+                <Border Margin="0,0,14,0" Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Foreground="{StaticResource TextSecondaryBrush}" Text="Nhân viên" />
+                        <TextBlock Margin="0,7,0,0" FontSize="27" FontWeight="SemiBold"
+                                   Foreground="{StaticResource PrimaryBrush}" Text="{Binding StaffCount}" />
+                    </StackPanel>
+                </Border>
+                <Border Style="{StaticResource CardStyle}">
+                    <StackPanel>
+                        <TextBlock Foreground="{StaticResource TextSecondaryBrush}" Text="Chủ" />
+                        <TextBlock Margin="0,7,0,0" FontSize="27" FontWeight="SemiBold"
+                                   Foreground="#7C3AED" Text="{Binding AdminCount}" />
+                    </StackPanel>
+                </Border>
+            </UniformGrid>
+            <Border Grid.Row="2" Style="{StaticResource CardStyle}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="18" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource DialogLabelStyle}" Text="Tìm tài khoản" />
+                        <TextBox Height="42" Padding="12,8" VerticalContentAlignment="Center"
+                                 AutomationProperties.Name="Tìm theo mã hoặc tên đăng nhập"
+                                 ToolTip="Tìm theo mã hoặc tên đăng nhập"
+                                 Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock Style="{StaticResource DialogLabelStyle}" Text="Quyền" />
+                        <ComboBox Height="42" AutomationProperties.Name="Lọc theo quyền"
+                                  ItemsSource="{Binding RoleFilters}" SelectedItem="{Binding SelectedRole}" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+            <Border Grid.Row="3" Margin="0,18,0,0" Style="{StaticResource CardStyle}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock FontSize="18" FontWeight="SemiBold" Text="Danh sách tài khoản" />
+                            <TextBlock Margin="0,4,0,0" Foreground="{StaticResource TextSecondaryBrush}"
+                                       Text="{Binding ResultCount, StringFormat={}{0} kết quả}" />
+                        </StackPanel>
+                        <Button Grid.Column="1" VerticalAlignment="Center" Content="Tải lại"
+                                Command="{Binding ReloadCommand}" Style="{StaticResource SecondaryButtonStyle}" />
+                    </Grid>
+                    <TextBlock Grid.Row="1" Margin="0,12,0,0" Foreground="#DC2626"
+                               Text="{Binding ErrorMessage}" TextWrapping="Wrap">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ErrorMessage}" Value="">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
+                    <Grid Grid.Row="2" Margin="0,20,0,0">
+                        <DataGrid MinHeight="240" MaxHeight="520" AutoGenerateColumns="False" IsReadOnly="True"
+                                  CanUserAddRows="False" CanUserDeleteRows="False" CanUserResizeRows="False"
+                                  ColumnHeaderHeight="42" RowHeaderWidth="0" HeadersVisibility="Column"
+                                  SelectionMode="Single" ItemsSource="{Binding FilteredUsers}">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Width="*" MinWidth="140" Header="MÃ TÀI KHOẢN" Binding="{Binding Id}"
+                                                    ElementStyle="{StaticResource AccountCellTextStyle}" />
+                                <DataGridTextColumn Width="2*" MinWidth="180" Header="TÊN ĐĂNG NHẬP" Binding="{Binding Username}"
+                                                    ElementStyle="{StaticResource AccountCellTextStyle}" />
+                                <DataGridTemplateColumn Width="*" MinWidth="110" Header="QUYỀN" SortMemberPath="RoleDisplayName">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <Border Margin="12,0" Padding="10,5" HorizontalAlignment="Left"
+                                                    VerticalAlignment="Center" Background="#EFF6FF" CornerRadius="8">
+                                                <TextBlock Foreground="{StaticResource PrimaryBrush}"
+                                                           Text="{Binding RoleDisplayName}" />
+                                            </Border>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                                <DataGridTemplateColumn Width="112" Header="THAO TÁC" CanUserSort="False">
+                                    <DataGridTemplateColumn.CellTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Margin="12,0" Orientation="Horizontal" VerticalAlignment="Center">
+                                                <Button Margin="0,0,8,0" ToolTip="Sửa tài khoản"
+                                                        AutomationProperties.Name="Sửa tài khoản"
+                                                        Style="{StaticResource RowActionButtonStyle}"
+                                                        Command="{Binding DataContext.EditEmployeeCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                        CommandParameter="{Binding}">
+                                                    <Image Source="pack://application:,,,/Quan-Ly-Shop-Online;component/Assets/edit.png" />
+                                                </Button>
+                                                <Button ToolTip="Xóa tài khoản (không thể tự xóa)"
+                                                        AutomationProperties.Name="Xóa tài khoản"
+                                                        Style="{StaticResource RowActionButtonStyle}"
+                                                        Command="{Binding DataContext.DeleteEmployeeCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                                        CommandParameter="{Binding}">
+                                                    <Image Source="pack://application:,,,/Quan-Ly-Shop-Online;component/Assets/delete.png" />
+                                                </Button>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </DataGridTemplateColumn.CellTemplate>
+                                </DataGridTemplateColumn>
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <TextBlock Margin="12,65,12,0" HorizontalAlignment="Center" VerticalAlignment="Top"
+                                   Foreground="{StaticResource TextSecondaryBrush}"
+                                   Text="Không có tài khoản phù hợp." TextWrapping="Wrap">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <MultiDataTrigger>
+                                            <MultiDataTrigger.Conditions>
+                                                <Condition Binding="{Binding ResultCount}" Value="0" />
+                                                <Condition Binding="{Binding ErrorMessage}" Value="" />
+                                            </MultiDataTrigger.Conditions>
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </MultiDataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+    </ScrollViewer>
+</UserControl>
