@@ -17,11 +17,12 @@ public class MainViewModel : ViewModelBase {
         Dashboard = new DashboardViewModel(_productRepository);
         Goods = new GoodsViewModel(_productRepository);
         Employees = new EmployeesViewModel(new UserRepository(), currentUser);
+        Orders = new OrdersViewModel();
 
         NavigationItems = [
             new("Trang chủ", "pack://application:,,,/Assets/home.png", NavigationTarget.Dashboard),
             new("Hàng hóa", "pack://application:,,,/Assets/product.png", NavigationTarget.Goods),
-            new("Đơn hàng", "pack://application:,,,/Assets/bill.png", NavigationTarget.Orders, false)
+            new("Đơn hàng", "pack://application:,,,/Assets/bill.png", NavigationTarget.Orders)
         ];
         if (currentUser.Role == UserRoles.Admin)
             NavigationItems.Add(new("Nhân viên", "pack://application:,,,/Assets/team.png", NavigationTarget.Employees));
@@ -32,12 +33,10 @@ public class MainViewModel : ViewModelBase {
     }
 
     public DashboardViewModel Dashboard { get; }
-
     public GoodsViewModel Goods { get; }
-
     public UserModel CurrentUser { get; }
-
     public EmployeesViewModel Employees { get; }
+    public OrdersViewModel Orders { get; } 
 
     public ObservableCollection<NavigationItemViewModel> NavigationItems { get; }
 
@@ -67,6 +66,7 @@ public class MainViewModel : ViewModelBase {
         CurrentViewModel = selectedItem.Target switch {
             NavigationTarget.Goods => Goods,
             NavigationTarget.Employees => Employees,
+            NavigationTarget.Orders => Orders,
             _ => Dashboard
         };
         if (selectedItem.Target == NavigationTarget.Employees)
