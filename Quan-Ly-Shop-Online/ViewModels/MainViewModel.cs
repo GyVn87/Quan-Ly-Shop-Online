@@ -9,15 +9,17 @@ public class MainViewModel : ViewModelBase {
     private object _currentViewModel;
 
     private readonly ProductRepository _productRepository;
+    private readonly OrderRepository _orderRepository;
 
     public MainViewModel(UserModel currentUser) {
         CurrentUser = currentUser;
         _productRepository = new();
+        _orderRepository = new();
         
         Dashboard = new DashboardViewModel(_productRepository);
         Goods = new GoodsViewModel(_productRepository);
         Employees = new EmployeesViewModel(new UserRepository(), currentUser);
-        Orders = new OrdersViewModel();
+        Orders = new OrdersViewModel(_orderRepository);
 
         NavigationItems = [
             new("Trang chủ", "pack://application:,,,/Assets/home.png", NavigationTarget.Dashboard),
