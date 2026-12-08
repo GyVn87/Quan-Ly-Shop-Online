@@ -41,6 +41,19 @@ CREATE INDEX IX_Orders_PurchaseDate_Status
 ON Orders (PurchaseDate DESC, Status);
 GO
 
+CREATE TABLE OrderDetails (
+    OrderId VARCHAR(5) NOT NULL,
+    ProductId VARCHAR(5) NOT NULL,
+    Quantity INT NOT NULL CHECK (Quantity > 0),
+
+    CONSTRAINT PK_OrderDetails PRIMARY KEY (OrderId, ProductId),
+    CONSTRAINT FK_OrderDetails_Orders FOREIGN KEY (OrderId)
+        REFERENCES Orders(Id) ON DELETE CASCADE,
+    CONSTRAINT FK_OrderDetails_Products FOREIGN KEY (ProductId)
+        REFERENCES Products(Id)
+);
+GO
+
 INSERT INTO Products (ProductName, Category, ImportPrice, Price, Stock)
 VALUES
     (N'Áo thun basic', N'Thời trang', 110000, 189000, 42),

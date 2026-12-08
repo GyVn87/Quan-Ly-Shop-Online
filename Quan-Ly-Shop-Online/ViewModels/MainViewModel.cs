@@ -19,7 +19,7 @@ public class MainViewModel : ViewModelBase {
         Dashboard = new DashboardViewModel(_productRepository);
         Goods = new GoodsViewModel(_productRepository);
         Employees = new EmployeesViewModel(new UserRepository(), currentUser);
-        Orders = new OrdersViewModel(_orderRepository);
+        Orders = new OrdersViewModel(_orderRepository, _productRepository);
 
         NavigationItems = [
             new("Trang chủ", "pack://application:,,,/Assets/home.png", NavigationTarget.Dashboard),

@@ -9,14 +9,15 @@ using static Quan_Ly_Shop_Online.Models.OrderModel;
 
 namespace Quan_Ly_Shop_Online.ViewModels {
     public class OrdersViewModel : ViewModelBase {
-        public OrdersViewModel(OrderRepository orderRepository) {
+        public OrdersViewModel(OrderRepository orderRepository, ProductRepository productRepository) {
             _orderRepository = orderRepository;
+            _productRepository = productRepository;
             ShopEvents.OrdersChanged += ReloadFromRepository;
 
             FilteredOrders = CollectionViewSource.GetDefaultView(_orders);
             FilteredOrders.Filter = FilterOrder;
 
-            AddNewOrderCommand = new RelayCommand(_ => { }, _ => true);
+            AddNewOrderCommand = new RelayCommand(ExecuteAddOrder, _ => true);
             EditOrderCommand = new RelayCommand(_ => { }, _ => true);
             DeleteOrderCommand = new RelayCommand(_ => { }, _ => true);
 
@@ -54,6 +55,7 @@ namespace Quan_Ly_Shop_Online.ViewModels {
         ];
 
         private readonly OrderRepository _orderRepository;
+        private readonly ProductRepository _productRepository;
 
         private int _totalOrders;
         private int _processingOrders;
@@ -66,6 +68,10 @@ namespace Quan_Ly_Shop_Online.ViewModels {
         public ICommand EditOrderCommand { get; }
         public ICommand DeleteOrderCommand { get; }
 
+        public event EventHandler? AddOrderRequested;
+
+        public ProductRepository ProductRepository => _productRepository;
+        public OrderRepository OrderRepository => _orderRepository;
         private readonly ObservableCollection<OrderModel> _orders = [];
         public ICollectionView FilteredOrders { get; }
         public int ResultCount => FilteredOrders.Cast<object>().Count();
@@ -128,6 +134,10 @@ namespace Quan_Ly_Shop_Online.ViewModels {
                 OnPropertyChanged();
                 RefreshOrdersView();
             }
+        }
+
+        private void ExecuteAddOrder(object parameter) {
+            AddOrderRequested?.Invoke(this, EventArgs.Empty);
         }
 
         private bool FilterOrder(object item) {

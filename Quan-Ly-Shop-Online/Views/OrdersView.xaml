@@ -236,10 +236,25 @@
                                                 Padding="9,4"
                                                 HorizontalAlignment="Left"
                                                 VerticalAlignment="Center"
-                                                Background="#F1F5F9"
                                                 CornerRadius="9">
+                                            <Border.Style>
+                                                <Style TargetType="Border">
+                                                    <Setter Property="Background" Value="#F1F5F9"></Setter>
+                                                    <Style.Triggers>
+                                                        <DataTrigger Binding="{Binding StatusString}" Value="XỬ LÝ">
+                                                            <Setter Property="Background" Value="#FEF3C7"></Setter>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding StatusString}" Value="HOÀN TẤT">
+                                                            <Setter Property="Background" Value="#DCFCE7"></Setter>
+                                                        </DataTrigger>
+                                                        <DataTrigger Binding="{Binding StatusString}" Value="ĐÃ HỦY">
+                                                            <Setter Property="Background" Value="#FEE2E2"></Setter>
+                                                        </DataTrigger>
+                                                    </Style.Triggers>
+                                                </Style>
+                                            </Border.Style>
                                             <TextBlock FontSize="13" 
-                                                       Foreground="{StaticResource TextSecondaryBrush}"
+                                                       FontWeight="SemiBold"
                                                        Text="{Binding StatusString}" />
                                         </Border>
                                     </DataTemplate>
