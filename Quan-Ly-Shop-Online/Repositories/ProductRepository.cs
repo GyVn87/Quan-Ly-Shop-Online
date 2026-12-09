@@ -1,95 +1,131 @@
-﻿using Microsoft.Data.SqlClient;
+using Microsoft.Data.SqlClient;
 using Quan_Ly_Shop_Online.Data;
 using Quan_Ly_Shop_Online.Events;
 using Quan_Ly_Shop_Online.Models;
+using Quan_Ly_Shop_Online.Services;
 using System.Data;
+using System.Text.Json;
 
 namespace Quan_Ly_Shop_Online.Repositories {
     public class ProductRepository {
-        // Methods
         public List<ProductModel> GetAll() {
-            List<ProductModel> result = new();
-            const string query = """
-                SELECT Id, ProductName, Category, ImportPrice, Price, Stock
-                FROM Products
-                """;
-        
+            const string query = "SELECT Id, ProductName, Category, ImportPrice, Price, Stock, ProductImage FROM Products";
             DataTable table = DatabaseHelper.ExecuteQuery(query);
-
+            List<ProductModel> result = [];
             foreach (DataRow row in table.Rows) {
                 result.Add(new ProductModel {
-                    Id = row["Id"]?.ToString() ?? String.Empty,
-                    ProductName = row["ProductName"]?.ToString() ?? String.Empty,
-                    Category = row["Category"]?.ToString() ?? String.Empty,
+                    Id = row["Id"]?.ToString() ?? string.Empty,
+                    ProductName = row["ProductName"]?.ToString() ?? string.Empty,
+                    Category = row["Category"]?.ToString() ?? string.Empty,
                     ImportPrice = Convert.ToInt32(row["ImportPrice"]),
                     Price = Convert.ToInt32(row["Price"]),
-                    Stock = Convert.ToInt32(row["Stock"])
+                    Stock = Convert.ToInt32(row["Stock"]),
+                    ProductImage = row.IsNull("ProductImage") ? null : row["ProductImage"].ToString()
                 });
             }
-
             return result;
         }
 
-        public string Add(ProductModel addedProduct) {
-            const string query = """
-                INSERT INTO Products (ProductName, Category, ImportPrice, Price, Stock)
-                OUTPUT INSERTED.Id
-                VALUES (@productName, @category, @importPrice, @price, @stock);
-                """;
-            SqlParameter[] queryParameters = [
-                new("@productName", addedProduct.ProductName),
-                new("@category", addedProduct.Category),
-                new("@importPrice", addedProduct.ImportPrice),
-                new("@price", addedProduct.Price),
-                new("@stock", addedProduct.Stock)
-            ];
-
-            object? result = DatabaseHelper.ExecuteScalar(query, queryParameters);
-            string newProductId = result?.ToString() ?? String.Empty;
-
-            addedProduct.Id = newProductId;
+        public string Add(ProductModel product, IReadOnlyCollection<string>? imagePaths = null) {
+            List<string> createdPaths = [];
+            string? imageValue = null;
+            string id;
+            try {
+                id = DatabaseHelper.ExecuteTransaction((connection, transaction) => {
+                    const string query = """
+                        INSERT INTO Products (ProductName, Category, ImportPrice, Price, Stock)
+                        OUTPUT INSERTED.Id
+                        VALUES (@productName, @category, @importPrice, @price, @stock);
+                        """;
+                    using var command = new SqlCommand(query, connection, transaction);
+                    command.Parameters.AddRange(GetParameters(product));
+                    string newId = command.ExecuteScalar()?.ToString()
+                        ?? throw new InvalidOperationException("Không thể lấy mã sản phẩm mới.");
+                    var savedPaths = ProductImageStorage.CopyImages(newId, imagePaths ?? [], createdPaths);
+                    imageValue = savedPaths.Count == 0 ? null : JsonSerializer.Serialize(savedPaths);
+                    using var imageCommand = new SqlCommand("UPDATE Products SET ProductImage = @images WHERE Id = @id", connection, transaction);
+                    imageCommand.Parameters.AddWithValue("@id", newId);
+                    imageCommand.Parameters.Add("@images", SqlDbType.NVarChar, 2000).Value = (object?)imageValue ?? DBNull.Value;
+                    imageCommand.ExecuteNonQuery();
+                    return newId;
+                });
+            }
+            catch {
+                ProductImageStorage.DeleteImages(createdPaths);
+                throw;
+            }
+            product.Id = id;
+            product.ProductImage = imageValue;
             ShopEvents.NotifyProductsChanged();
-            return newProductId;
+            return id;
         }
 
-        public bool Update(string id, ProductModel updatedProduct) {
-            const string query = """
-                UPDATE Products
-                SET ProductName = @productName,
-                    Category = @category,
-                    ImportPrice = @importPrice,
-                    Price = @price,
-                    Stock = @stock
-                WHERE Id = @id
-                """;
-            SqlParameter[] queryParameters = [
-                new("@id", id),
-                new("@productName", updatedProduct.ProductName),
-                new("@category", updatedProduct.Category),
-                new("@importPrice", updatedProduct.ImportPrice),
-                new("@price", updatedProduct.Price),
-                new("@stock", updatedProduct.Stock)
-            ];
-
-            bool isSuccess = DatabaseHelper.ExecuteNonQuery(query, queryParameters) > 0;
-            if (isSuccess)
+        public bool Update(string id, ProductModel product, IReadOnlyCollection<string>? imagePaths = null) {
+            List<string> createdPaths = [];
+            List<string> oldPaths = [];
+            string? imageValue = null;
+            bool success;
+            try {
+                success = DatabaseHelper.ExecuteTransaction((connection, transaction) => {
+                    using var readCommand = new SqlCommand("SELECT ProductImage FROM Products WITH (UPDLOCK) WHERE Id = @id", connection, transaction);
+                    readCommand.Parameters.AddWithValue("@id", id);
+                    object? previous = readCommand.ExecuteScalar();
+                    if (previous == null)
+                        return false;
+                    imageValue = previous == DBNull.Value ? null : previous.ToString();
+                    if (imagePaths != null) {
+                        oldPaths = ProductImageStorage.ReadPaths(imageValue);
+                        var savedPaths = ProductImageStorage.CopyImages(id, imagePaths, createdPaths);
+                        imageValue = savedPaths.Count == 0 ? null : JsonSerializer.Serialize(savedPaths);
+                    }
+                    const string query = """
+                        UPDATE Products SET ProductName = @productName, Category = @category,
+                            ImportPrice = @importPrice, Price = @price, Stock = @stock, ProductImage = @images
+                        WHERE Id = @id
+                        """;
+                    using var command = new SqlCommand(query, connection, transaction);
+                    command.Parameters.AddRange(GetParameters(product));
+                    command.Parameters.AddWithValue("@id", id);
+                    command.Parameters.Add("@images", SqlDbType.NVarChar, 2000).Value = (object?)imageValue ?? DBNull.Value;
+                    return command.ExecuteNonQuery() > 0;
+                });
+            }
+            catch {
+                ProductImageStorage.DeleteImages(createdPaths);
+                throw;
+            }
+            if (success) {
+                ProductImageStorage.DeleteImages(oldPaths);
+                product.ProductImage = imageValue;
                 ShopEvents.NotifyProductsChanged();
-            return isSuccess;
+            }
+            return success;
         }
 
         public bool Delete(string id) {
-            const string query = """
-                DELETE FROM Products
-                WHERE Id = @id
-                """;
-            SqlParameter[] queryParameters = [
-                new("@id", id)
-            ];
-
-            bool isSuccess = DatabaseHelper.ExecuteNonQuery(query, queryParameters) > 0;
-            if (isSuccess)
+            List<string> paths = [];
+            bool success = DatabaseHelper.ExecuteTransaction((connection, transaction) => {
+                using var command = new SqlCommand("DELETE FROM Products OUTPUT DELETED.ProductImage WHERE Id = @id", connection, transaction);
+                command.Parameters.AddWithValue("@id", id);
+                object? result = command.ExecuteScalar();
+                if (result == null)
+                    return false;
+                paths = ProductImageStorage.ReadPaths(result == DBNull.Value ? null : result.ToString());
+                return true;
+            });
+            if (success) {
+                ProductImageStorage.DeleteImages(paths);
                 ShopEvents.NotifyProductsChanged();
-            return isSuccess;
+            }
+            return success;
         }
+
+        private static SqlParameter[] GetParameters(ProductModel product) => [
+            new("@productName", product.ProductName),
+            new("@category", product.Category),
+            new("@importPrice", product.ImportPrice),
+            new("@price", product.Price),
+            new("@stock", product.Stock)
+        ];
     }
 }

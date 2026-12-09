@@ -6,8 +6,8 @@
 # dotenv files
 .env
 
-# Local development notes
-docs/PROJECT_GUIDELINES.md
+# Local documentation
+/docs/
 
 # User-specific files
 *.rsuser
