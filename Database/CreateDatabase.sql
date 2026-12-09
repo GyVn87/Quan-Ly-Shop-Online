@@ -21,6 +21,7 @@ CREATE TABLE Products (
     ImportPrice INT NOT NULL,
     Price INT NOT NULL,
     Stock INT NOT NULL,
+    ProductImage NVARCHAR(2000) NULL
 );
 GO
 

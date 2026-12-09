@@ -1,5 +1,6 @@
 <Window x:Class="Quan_Ly_Shop_Online.Views.AddProductView"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:views="clr-namespace:Quan_Ly_Shop_Online.Views"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Thêm hàng hóa"
         Width="1120"
@@ -32,15 +33,6 @@
                     <Setter Property="Background" Value="#F1F5F9" />
                 </Trigger>
             </Style.Triggers>
-        </Style>
-
-        <Style x:Key="ImageSlotButtonStyle" TargetType="Button">
-            <Setter Property="Width" Value="86" />
-            <Setter Property="Height" Value="82" />
-            <Setter Property="Background" Value="White" />
-            <Setter Property="BorderBrush" Value="#CBD5E1" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Cursor" Value="Hand" />
         </Style>
 
         <ControlTemplate x:Key="DialogFooterButtonTemplate" TargetType="Button">
@@ -129,136 +121,7 @@
                             <ColumnDefinition Width="7*" />
                         </Grid.ColumnDefinitions>
 
-                        <StackPanel>
-                            <Button Height="330"
-                                    Command="{Binding SelectImagesCommand}"
-                                    Cursor="Hand">
-                                <Button.Template>
-                                    <ControlTemplate TargetType="Button">
-                                        <Grid Background="Transparent">
-                                            <Rectangle RadiusX="14"
-                                                       RadiusY="14"
-                                                       Stroke="#94A3B8"
-                                                       StrokeDashArray="5,4"
-                                                       StrokeThickness="1.5" />
-                                            <ContentPresenter HorizontalAlignment="Center"
-                                                              VerticalAlignment="Center" />
-                                        </Grid>
-                                    </ControlTemplate>
-                                </Button.Template>
-                                <StackPanel HorizontalAlignment="Center">
-                                    <Grid Width="58" Height="58" HorizontalAlignment="Center">
-                                        <TextBlock HorizontalAlignment="Center"
-                                                   VerticalAlignment="Top"
-                                                   FontFamily="Segoe UI Symbol"
-                                                   FontSize="46"
-                                                   Foreground="#475569"
-                                                   Text="☁" />
-                                        <TextBlock HorizontalAlignment="Center"
-                                                   VerticalAlignment="Bottom"
-                                                   FontSize="30"
-                                                   FontWeight="Bold"
-                                                   Foreground="#475569"
-                                                   Text="↑" />
-                                    </Grid>
-                                    <TextBlock Margin="0,10,0,0"
-                                               HorizontalAlignment="Center"
-                                               FontSize="19"
-                                               FontWeight="SemiBold"
-                                               Foreground="{StaticResource TextPrimaryBrush}"
-                                               Text="Tải lên hình ảnh" />
-                                    <TextBlock Margin="0,10,0,0"
-                                               HorizontalAlignment="Center"
-                                               FontSize="14"
-                                               Foreground="#475569"
-                                               Text="Nhấn để chọn ảnh" />
-                                    <TextBlock Margin="0,9,0,0"
-                                               HorizontalAlignment="Center"
-                                               FontSize="13"
-                                               Foreground="{StaticResource TextSecondaryBrush}"
-                                               Text="JPG, PNG, WebP (tối đa 5MB/ảnh)" />
-                                </StackPanel>
-                            </Button>
-
-                            <StackPanel Margin="0,14,0,0"
-                                        Orientation="Horizontal">
-                                <Button Command="{Binding SelectImagesCommand}"
-                                        Style="{StaticResource ImageSlotButtonStyle}">
-                                    <StackPanel>
-                                        <TextBlock HorizontalAlignment="Center"
-                                                   FontSize="28"
-                                                   Foreground="#334155"
-                                                   Text="＋" />
-                                        <TextBlock Margin="0,3,0,0"
-                                                   HorizontalAlignment="Center"
-                                                   FontSize="12"
-                                                   Foreground="#334155"
-                                                   Text="Thêm ảnh" />
-                                    </StackPanel>
-                                </Button>
-
-                                <ItemsControl Margin="8,0,0,0"
-                                              ItemsSource="{Binding ImagePaths}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Width="86"
-                                                    Height="82"
-                                                    Margin="0,0,8,0"
-                                                    Background="#F8FAFC"
-                                                    BorderBrush="#E2E8F0"
-                                                    BorderThickness="1"
-                                                    CornerRadius="8">
-                                                <Grid>
-                                                    <Image Margin="5"
-                                                           Source="{Binding}"
-                                                           Stretch="UniformToFill" />
-                                                    <Button Width="22"
-                                                            Height="22"
-                                                            Margin="0,4,4,0"
-                                                            HorizontalAlignment="Right"
-                                                            VerticalAlignment="Top"
-                                                            Background="#CCFFFFFF"
-                                                            BorderThickness="0"
-                                                            Command="{Binding DataContext.RemoveImageCommand, RelativeSource={RelativeSource AncestorType=Window}}"
-                                                            CommandParameter="{Binding}"
-                                                            Content="×"
-                                                            Cursor="Hand" />
-                                                </Grid>
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-
-                                <ItemsControl ItemsSource="{Binding EmptyImageSlots}">
-                                    <ItemsControl.ItemsPanel>
-                                        <ItemsPanelTemplate>
-                                            <StackPanel Orientation="Horizontal" />
-                                        </ItemsPanelTemplate>
-                                    </ItemsControl.ItemsPanel>
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <Border Width="86"
-                                                    Height="82"
-                                                    Margin="0,0,8,0"
-                                                    Background="#F8FAFC"
-                                                    CornerRadius="8">
-                                                <TextBlock HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center"
-                                                           FontFamily="Segoe UI Symbol"
-                                                           FontSize="25"
-                                                           Foreground="#94A3B8"
-                                                           Text="▧" />
-                                            </Border>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-                        </StackPanel>
+                        <views:ProductImagesView DataContext="{Binding Images}" />
 
                         <StackPanel Grid.Column="2">
                             <TextBlock Style="{StaticResource DialogLabelStyle}">
