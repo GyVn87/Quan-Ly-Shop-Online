@@ -2,6 +2,7 @@
 using Quan_Ly_Shop_Online.Repositories;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using System.Net.WebSockets;
 using System.Windows.Data;
 using System.Windows.Input;
 using static Quan_Ly_Shop_Online.Models.OrderModel;
@@ -12,8 +13,9 @@ namespace Quan_Ly_Shop_Online.ViewModels {
             _orderRepository = orderRepository;
             _productRepository = productRepository;
 
-            AddToCartCommand = new RelayCommand(_ => { }, _ => true);
+            AddToCartCommand = new RelayCommand(_ => ExecuteAddToCart(), _ => true);
             CancelCommand = new RelayCommand(_ => CloseRequested?.Invoke(false), _ => true);
+            SaveOrderCommand = new RelayCommand(_ => ExecuteSaveOrder(), CanExecuteSaveOrder);
 
             Initialize();
             FilteredProducts = CollectionViewSource.GetDefaultView(_products);
@@ -31,10 +33,11 @@ namespace Quan_Ly_Shop_Online.ViewModels {
         private readonly OrderRepository _orderRepository;
         private readonly ProductRepository _productRepository;
 
+        private string _errorMessage = string.Empty;
         private string _customerName = string.Empty;
-        private OrderStatus _orderStatus;
+        private OrderStatus _orderStatus = OrderStatus.Processing;
         private ProductModel? _selectedProduct = null;
-        private int _productQuanity;
+        private int _productQuantity;
         private readonly ObservableCollection<OrderItemModel> _orderDetails = [];
         
         private readonly ObservableCollection<ProductModel> _products = [];
@@ -44,6 +47,9 @@ namespace Quan_Ly_Shop_Online.ViewModels {
 
         public ICommand AddToCartCommand { get; }
         public ICommand CancelCommand { get; }
+        public ICommand SaveOrderCommand { get; }
+
+        public ObservableCollection<OrderItemModel> OrderDetails => _orderDetails;
 
         public string CustomerName {
             get => _customerName;
@@ -78,16 +84,30 @@ namespace Quan_Ly_Shop_Online.ViewModels {
             }
         }
 
-        public int ProductQuanity {
-            get => _productQuanity;
+        public int ProductQuantity {
+            get => _productQuantity;
             set {
-                if (_productQuanity == value)
+                if (_productQuantity == value)
                     return;
 
-                _productQuanity = value;
+                _productQuantity = value;
                 OnPropertyChanged();
             }
         }
+
+        public string ErrorMessage {
+            get => _errorMessage;
+            private set {
+                if (_errorMessage == value) {
+                    return;
+                }
+
+                _errorMessage = value;
+                OnPropertyChanged();
+            }
+        }
+
+        public int TotalPrice => _orderDetails.Sum(item => item.LineTotal);
 
         private void Initialize() {
             List<ProductModel> latestProducts = _productRepository.GetAll();
@@ -97,6 +117,52 @@ namespace Quan_Ly_Shop_Online.ViewModels {
                 _products.Add(product);
 
         }
+
+        private void ExecuteAddToCart() {
+            if (SelectedProduct == null) {
+                ErrorMessage = "Sản phẩm còn trống hoặc không hợp lệ";
+                return;
+            }
+
+            if (ProductQuantity <= 0) {
+                ErrorMessage = "Số lượng sản phẩm còn trống hoặc không hợp lệ";
+                return;
+            }
+
+            var existingItem = _orderDetails.FirstOrDefault(x => x.Product?.Id == SelectedProduct?.Id);
+            int currentQuantity = existingItem?.Quantity ?? 0;
+
+            if (currentQuantity + ProductQuantity > SelectedProduct.Stock) {
+                ErrorMessage = "Số lượng sản phẩm thêm vào giỏ vượt quá số lượng tồn kho";
+                return;
+            }
+
+            if (existingItem != null) {
+                existingItem.Quantity += ProductQuantity;
+            }
+            else {
+                OrderItemModel newItem = new() {
+                    Product = SelectedProduct,
+                    Quantity = ProductQuantity
+                };
+                _orderDetails.Add(newItem);
+            }
+
+            OnPropertyChanged(nameof(TotalPrice));
+            ErrorMessage = string.Empty;
+            SelectedProduct = null;
+            ProductQuantity = 0;
+        }
+
+        private void ExecuteSaveOrder() {
+            string newOrderId = _orderRepository.CreateOrder(CustomerName, TotalPrice, OrderStatus, OrderDetails);
+            if (!string.IsNullOrEmpty(newOrderId)) {
+                CloseRequested?.Invoke(true);
+            }
+        }
+
+        private bool CanExecuteSaveOrder(object parameter) => _orderDetails.Count > 0
+                                                           && !string.IsNullOrWhiteSpace(CustomerName);
 
         private bool MatchesFilter(object item) {
             if (item is not ProductModel product)

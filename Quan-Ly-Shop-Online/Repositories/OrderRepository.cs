@@ -4,6 +4,8 @@ using Quan_Ly_Shop_Online.Events;
 using Quan_Ly_Shop_Online.Helpers;
 using Quan_Ly_Shop_Online.Models;
 using System.Data;
+using System.Net.WebSockets;
+using static Quan_Ly_Shop_Online.Models.OrderModel;
 
 namespace Quan_Ly_Shop_Online.Repositories {
     public class OrderRepository {
@@ -29,24 +31,62 @@ namespace Quan_Ly_Shop_Online.Repositories {
             return result;
         }
 
-        public string Add(OrderModel addedOrder) {
-            const string query = """
-                INSERT INTO Orders (CustomerName, PurchaseDate, TotalPrice, Status)
-                OUTPUT INSERTED.Id
-                VALUES (@customerName, @purchaseDate, @totalPrice, @status);
+        public string CreateOrder(string customerName,
+                                  int totalPrice,
+                                  OrderStatus status,
+                                  IEnumerable<OrderItemModel> details) {
+            string newOrderId = DatabaseHelper.ExecuteTransaction((connection, transaction) => {
+                List<OrderItemModel> detailsList = details.ToList();
+                string newOrderId = string.Empty;
+                const string insertOrderQuery = """
+                    INSERT INTO Orders (CustomerName, PurchaseDate, TotalPrice, Status)
+                    OUTPUT INSERTED.Id
+                    VALUES (@customerName, SYSDATETIME(), @totalPrice, @status);
                 """;
-            SqlParameter[] queryParameters = [
-                new("@customerName", addedOrder.CustomerName),
-                new("@purchaseDate", addedOrder.PurchaseDate),
-                new("@totalPrice", addedOrder.TotalPrice),
-                new("@status", (int)addedOrder.Status)
-            ];
+                using var insertOrderCommand = new SqlCommand(insertOrderQuery, connection, transaction);
+                insertOrderCommand.Parameters.AddRange([
+                    new("@customerName", customerName),
+                    new("@totalPrice", totalPrice),
+                    new("@status", (int)status)
+                ]);
+                object? orderIdObject = insertOrderCommand.ExecuteScalar();
+                if (orderIdObject is null)
+                    throw new InvalidOperationException("Không thể lấy được mã đơn hàng vừa tạo");
+                newOrderId = orderIdObject.ToString() ?? string.Empty;
 
-            object? result = DatabaseHelper.ExecuteScalar(query, queryParameters);
-            string newOrderId = result?.ToString() ?? String.Empty;
+                const string insertDetailQuery = """
+                    INSERT INTO OrderDetails (OrderId, ProductId, Quantity)
+                    VALUES (@orderId, @productId, @quantity);
+                """;
+                const string updateStockQuery = """
+                    UPDATE Products
+                    SET Stock = Stock - @quantity
+                    WHERE Id = @productId AND Stock >= @Quantity;
+                """;
+                foreach (OrderItemModel item in detailsList) {
+                    using var insertDetailCommand = new SqlCommand(insertDetailQuery, connection, transaction);
+                    insertDetailCommand.Parameters.AddRange([
+                        new("@orderId", newOrderId),
+                        new("@productId", item.ProductId),
+                        new("@quantity", item.Quantity),
+                    ]);
+                    insertDetailCommand.ExecuteNonQuery();
 
-            addedOrder.Id = newOrderId;
+                    using var updateStockCommand = new SqlCommand(updateStockQuery, connection, transaction);
+                    updateStockCommand.Parameters.AddRange([
+                        new("@quantity", item.Quantity),
+                        new("@productId", item.ProductId)
+                    ]);
+                    int affectedRows = updateStockCommand.ExecuteNonQuery();
+                    if (affectedRows == 0)
+                        throw new InvalidOperationException($"Sản phẩm '{item!.Product!.ProductName}' không đủ tồn kho.");
+                }
+
+                return newOrderId;
+            });
+
             ShopEvents.NotifyOrdersChanged();
+            ShopEvents.NotifyProductsChanged();
             return newOrderId;
         }
 

@@ -2,8 +2,8 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="Thêm đơn hàng"
-        Width="720"
-        Height="540"
+        Width="840"
+        Height="720"
         BorderBrush="#1E293B"
         BorderThickness="1"
         Background="#F8FAFC"
@@ -11,6 +11,25 @@
         ShowInTaskbar="False"
         WindowStyle="None"
         WindowStartupLocation="CenterOwner">
+
+    <Window.Resources>
+        <Style x:Key="CenteredCellTextStyle" TargetType="TextBlock">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style TargetType="DataGridColumnHeader">
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+
+        <Style TargetType="DataGridCell">
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+            <Setter Property="VerticalContentAlignment" Value="Center" />
+        </Style>
+    </Window.Resources>
+
     <Grid Margin="20">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
@@ -88,57 +107,66 @@
                 Margin="0,14,0,0"
                 Padding="16"
                 Style="{StaticResource CardStyle}">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="2*" />
-                    <ColumnDefinition Width="12" />
-                    <ColumnDefinition Width="95" />
-                    <ColumnDefinition Width="12" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="0">
-                    <TextBlock FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}"
-                               Text="Sản phẩm" />
-                    <ComboBox Margin="0,6,0,0"
-                              Padding="8,6"
-                              IsEditable="True"
-                              StaysOpenOnEdit="True"
-                              IsTextSearchEnabled="True"
-                              TextSearch.TextPath="ProductName"
-                              ItemsSource="{Binding FilteredProducts}"
-                              SelectedItem="{Binding SelectedProduct}">
-                        <ComboBox.ItemTemplate>
-                            <DataTemplate>
-                                <TextBlock>
-                                    <Run Text="{Binding Id, Mode=OneWay}" />
-                                    <Run Text="{Binding ProductName, Mode=OneWay}" />
-                                    <Run Foreground="#64748B" Text="{Binding Price, StringFormat=' ({0:N0} đ)', Mode=OneWay}" />
-                                    <Run Foreground="#64748B" Text="{Binding Stock, StringFormat=' - Tồn kho: {0}', Mode=OneWay}" />
-                                </TextBlock>
-                            </DataTemplate>
-                        </ComboBox.ItemTemplate>
-                    </ComboBox>
-                </StackPanel>
+            <StackPanel>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="2*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="95" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-                <StackPanel Grid.Column="2">
-                    <TextBlock FontWeight="SemiBold"
-                               Foreground="{StaticResource TextPrimaryBrush}"
-                               Text="Số lượng" />
-                    <TextBox Margin="0,6,0,0"
-                             Padding="8,6"
-                             Text="{Binding ProductQuanity, UpdateSourceTrigger=PropertyChanged}" />
-                </StackPanel>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Text="Sản phẩm" />
+                        <ComboBox Margin="0,6,0,0"
+                                  Padding="8,6"
+                                  IsEditable="True"
+                                  StaysOpenOnEdit="True"
+                                  IsTextSearchEnabled="True"
+                                  TextSearch.TextPath="ProductName"
+                                  ItemsSource="{Binding FilteredProducts}"
+                                  SelectedItem="{Binding SelectedProduct}">
+                            <ComboBox.ItemTemplate>
+                                <DataTemplate>
+                                    <TextBlock>
+                                        <Run Text="{Binding Id, Mode=OneWay}" />
+                                        <Run Text="{Binding ProductName, Mode=OneWay}" />
+                                        <Run Foreground="#64748B" Text="{Binding Price, StringFormat=' ({0:N0} đ)', Mode=OneWay}" />
+                                        <Run Foreground="#64748B" Text="{Binding Stock, StringFormat=' - Tồn kho: {0}', Mode=OneWay}" />
+                                    </TextBlock>
+                                </DataTemplate>
+                            </ComboBox.ItemTemplate>
+                        </ComboBox>
+                    </StackPanel>
 
-                <Button Grid.Column="4"
-                        Margin="0,22,0,0"
-                        Padding="14,6"
-                        Command="{Binding AddToCartCommand}"
-                        Content="Thêm vào giỏ hàng"
-                        Style="{StaticResource PrimaryButtonStyle}"
-                        Template="{StaticResource RoundedButtonTemplate}"/>
-            </Grid>
+                    <StackPanel Grid.Column="2">
+                        <TextBlock FontWeight="SemiBold"
+                                   Foreground="{StaticResource TextPrimaryBrush}"
+                                   Text="Số lượng" />
+                        <TextBox Margin="0,6,0,0"
+                                 Padding="8,6"
+                                 Text="{Binding ProductQuantity, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
+
+                    <Button Grid.Column="4"
+                            Margin="0,22,0,0"
+                            Padding="14,6"
+                            Command="{Binding AddToCartCommand}"
+                            Content="Thêm vào giỏ hàng"
+                            Style="{StaticResource PrimaryButtonStyle}"
+                            Template="{StaticResource RoundedButtonTemplate}"/>
+                </Grid>
+
+                <TextBlock Text="{Binding ErrorMessage}"
+                           Foreground="Red"
+                           Margin="0,5,0,0"
+                           FontSize="12"
+                           HorizontalAlignment="Center"/>
+            </StackPanel>
         </Border>
 
         <Border Grid.Row="3"
@@ -163,28 +191,41 @@
                           GridLinesVisibility="Horizontal"
                           HeadersVisibility="Column"
                           IsReadOnly="True"
-                          ItemsSource="{Binding OrderItems}"
+                          ItemsSource="{Binding OrderDetails}"
                           RowHeaderWidth="0">
+                    
                     <DataGrid.Columns>
                         <DataGridTextColumn Width="*"
+                                            Binding="{Binding Product.Id}"
+                                            ElementStyle="{StaticResource CenteredCellTextStyle}"
+                                            Header="MÃ"/>
+                        <DataGridTextColumn Width="4*"
                                             Binding="{Binding Product.ProductName}"
+                                            ElementStyle="{StaticResource CenteredCellTextStyle}"
                                             Header="SẢN PHẨM" />
-                        <DataGridTextColumn Width="90"
+                        <DataGridTextColumn Width="2*"
                                             Binding="{Binding Quantity}"
+                                            ElementStyle="{StaticResource CenteredCellTextStyle}"
                                             Header="SỐ LƯỢNG" />
-                        <DataGridTextColumn Width="130"
+                        <DataGridTextColumn Width="2*"
                                             Binding="{Binding Product.Price, StringFormat={}{0:N0} đ}"
+                                            ElementStyle="{StaticResource CenteredCellTextStyle}"
                                             Header="ĐƠN GIÁ" />
-                        <DataGridTextColumn Width="140"
+                        <DataGridTextColumn Width="2*"
                                             Binding="{Binding LineTotal, StringFormat={}{0:N0} đ}"
+                                            ElementStyle="{StaticResource CenteredCellTextStyle}"
                                             Header="THÀNH TIỀN" />
-                        <DataGridTemplateColumn Width="70" Header="XÓA">
+                        <DataGridTemplateColumn Width="*" Header="XÓA">
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
-                                    <Button Command="{Binding DataContext.RemoveItemCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
+                                    <Button AutomationProperties.Name="Xóa vật phẩm"
+                                            Command="{Binding DataContext.DeleteItemCommand, RelativeSource={RelativeSource AncestorType=DataGrid}}"
                                             CommandParameter="{Binding}"
-                                            Content="Xóa"
-                                            Padding="6,2" />
+                                            Style="{StaticResource RowActionButtonStyle}">
+                                        <Image Width="16" 
+                                               Height="16"
+                                               Source="pack://application:,,,/Quan-Ly-Shop-Online;component/Assets/delete.png" />
+                                    </Button>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
                         </DataGridTemplateColumn>
