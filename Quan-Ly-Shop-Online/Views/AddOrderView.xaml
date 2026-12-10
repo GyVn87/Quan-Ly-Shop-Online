@@ -62,7 +62,7 @@
                            FontSize="28"
                            FontWeight="SemiBold"
                            Foreground="{StaticResource TextPrimaryBrush}"
-                           Text="Thêm hàng hóa" />
+                           Text="Thêm đơn hàng" />
                 <Button Grid.Column="2"
                         Command="{Binding CancelCommand}"
                         Content="×"

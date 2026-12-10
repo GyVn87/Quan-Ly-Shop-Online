@@ -50,7 +50,7 @@ CREATE TABLE OrderDetails (
     CONSTRAINT FK_OrderDetails_Orders FOREIGN KEY (OrderId)
         REFERENCES Orders(Id) ON DELETE CASCADE,
     CONSTRAINT FK_OrderDetails_Products FOREIGN KEY (ProductId)
-        REFERENCES Products(Id)
+        REFERENCES Products(Id
 );
 GO
 

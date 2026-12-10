@@ -1,4 +1,5 @@
-﻿using Quan_Ly_Shop_Online.ViewModels;
+﻿using Quan_Ly_Shop_Online.Models;
+using Quan_Ly_Shop_Online.ViewModels;
 using System.Windows;
 using System.Windows.Controls;
 namespace Quan_Ly_Shop_Online.Views {
@@ -18,6 +19,7 @@ namespace Quan_Ly_Shop_Online.Views {
             DetachViewModel();
             _viewModel = viewModel;
             _viewModel.AddOrderRequested += OnAddOrderRequested;
+            _viewModel.DeleteOrderRequested += OnDeleteOrderRequested;
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e) {
@@ -30,6 +32,7 @@ namespace Quan_Ly_Shop_Online.Views {
             }
 
             _viewModel.AddOrderRequested -= OnAddOrderRequested;
+            _viewModel.DeleteOrderRequested -= OnDeleteOrderRequested;
             _viewModel = null;
         }
 
@@ -44,5 +47,13 @@ namespace Quan_Ly_Shop_Online.Views {
 
             dialog.ShowDialog();
         }
+
+        private bool OnDeleteOrderRequested(OrderModel order) {
+            return MessageBox.Show(Window.GetWindow(this),
+                $"Bạn có chắc muốn xóa đơn hàng này ra khỏi dữ liệu \"{order.Id}\"?",
+                "Xóa đơn hàng?", MessageBoxButton.YesNo, MessageBoxImage.Warning,
+                MessageBoxResult.No) == MessageBoxResult.Yes;
+        }
+
     }
 }

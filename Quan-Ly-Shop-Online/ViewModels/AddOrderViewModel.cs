@@ -16,7 +16,8 @@ namespace Quan_Ly_Shop_Online.ViewModels {
             AddToCartCommand = new RelayCommand(_ => ExecuteAddToCart(), _ => true);
             CancelCommand = new RelayCommand(_ => CloseRequested?.Invoke(false), _ => true);
             SaveOrderCommand = new RelayCommand(_ => ExecuteSaveOrder(), CanExecuteSaveOrder);
-
+            DeleteItemCommand = new RelayCommand(ExecuteDeleteItem, _ => true);
+            
             Initialize();
             FilteredProducts = CollectionViewSource.GetDefaultView(_products);
             FilteredProducts.Filter = MatchesFilter;
@@ -44,10 +45,12 @@ namespace Quan_Ly_Shop_Online.ViewModels {
         public ICollectionView FilteredProducts { get; private set; }
 
         public event Action<bool>? CloseRequested;
+        public event Func<OrderItemModel, bool> DeleteItemConfirmationRequested;
 
         public ICommand AddToCartCommand { get; }
         public ICommand CancelCommand { get; }
         public ICommand SaveOrderCommand { get; }
+        public ICommand DeleteItemCommand { get; }
 
         public ObservableCollection<OrderItemModel> OrderDetails => _orderDetails;
 
@@ -161,8 +164,19 @@ namespace Quan_Ly_Shop_Online.ViewModels {
             }
         }
 
-        private bool CanExecuteSaveOrder(object parameter) => _orderDetails.Count > 0
+        private bool CanExecuteSaveOrder(object parDeleteOrderCommandameter) => _orderDetails.Count > 0
                                                            && !string.IsNullOrWhiteSpace(CustomerName);
+
+        private void ExecuteDeleteItem(object parameteter) {
+            if (parameteter is not OrderItemModel item)
+                return;
+
+            if (!DeleteItemConfirmationRequested.Invoke(item))
+                return;
+
+            _orderDetails.Remove(item);
+            OnPropertyChanged(nameof(TotalPrice));
+        }
 
         private bool MatchesFilter(object item) {
             if (item is not ProductModel product)

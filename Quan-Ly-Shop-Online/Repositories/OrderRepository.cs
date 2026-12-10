@@ -114,18 +114,65 @@ namespace Quan_Ly_Shop_Online.Repositories {
         }
 
         public bool Delete(string id) {
-            const string query = """
-                DELETE FROM Orders
-                WHERE Id = @id
-                """;
-            SqlParameter[] queryParameters = [
-                new("@id", id)
-            ];
+            bool result = DatabaseHelper.ExecuteTransaction((connection, transaction) => {
+                RestoreStockForOrder(id, connection, transaction);
 
-            bool isSuccess = DatabaseHelper.ExecuteNonQuery(query, queryParameters) > 0;
-            if (isSuccess)
+                const string deleteDetailsSql = """
+                    DELETE FROM OrderDetails
+                    WHERE OrderId = @orderId;
+                    """;
+                using (var deleteDetailsCmd = new SqlCommand(deleteDetailsSql, connection, transaction)) {
+                    deleteDetailsCmd.Parameters.Add(new("@OrderId", id));
+                    deleteDetailsCmd.ExecuteNonQuery();
+                }
+
+                const string deleteOrderSql = """
+                    DELETE FROM Orders
+                    WHERE Id = @orderId;
+                    """;
+                using (var deleteOrderCmd = new SqlCommand(deleteOrderSql, connection, transaction)) {
+                    deleteOrderCmd.Parameters.Add(new("@OrderId", id));
+                    deleteOrderCmd.ExecuteNonQuery();
+                }
+
+                return true;
+            });
+
+            if (result) {
                 ShopEvents.NotifyOrdersChanged();
-            return isSuccess;
+                ShopEvents.NotifyProductsChanged();
+            }
+            return result;
+        }
+
+        private static void RestoreStockForOrder(string orderId, SqlConnection connection, SqlTransaction transaction) {
+            const string selectDetailsSql = """
+                            SELECT ProductId, Quantity
+                            FROM OrderDetails
+                            WHERE OrderId = @orderId;
+                          """;
+            var items = new List<(string ProductId, int Quantity)>();
+            using (var selectCommand = new SqlCommand(selectDetailsSql, connection, transaction)) {
+                selectCommand.Parameters.Add(new("@orderId", orderId));
+                using var reader = selectCommand.ExecuteReader();
+                while (reader.Read()) {
+                    items.Add((reader.GetString(0), reader.GetInt32(1)));
+                }
+            }
+
+            const string restoreStockSql = """
+                            UPDATE Products
+                            SET Stock = Stock + @quantity
+                            WHERE Id = @productId;
+                          """;
+            foreach (var (productId, quantity) in items) {
+                using var restoreCmd = new SqlCommand(restoreStockSql, connection, transaction);
+                restoreCmd.Parameters.AddRange([
+                    new("@quantity", quantity),
+                    new("@productId", productId)
+                ]);  
+                restoreCmd.ExecuteNonQuery();
+            }
         }
     }
 }
