@@ -4,6 +4,7 @@ using Quan_Ly_Shop_Online.Events;
 using Quan_Ly_Shop_Online.Helpers;
 using Quan_Ly_Shop_Online.Models;
 using System.Data;
+using System.Diagnostics;
 using System.Net.WebSockets;
 using static Quan_Ly_Shop_Online.Models.OrderModel;
 
@@ -25,6 +26,35 @@ namespace Quan_Ly_Shop_Online.Repositories {
                     PurchaseDate = (DateTime)row["PurchaseDate"],
                     TotalPrice = Convert.ToInt32(row["TotalPrice"]),
                     Status = OrderStatusMapper.FromIntToStatus(Convert.ToInt32(row["Status"]))
+                });
+            }
+
+            return result;
+        }
+
+        public List<OrderItemModel> GetDetails(string orderId) {
+            List<OrderItemModel> result = new();
+            const string query = """
+                SELECT od.ProductId, pd.ProductName, pd.Category, pd.ImportPrice, pd.Price, pd.Stock, od.Quantity
+                FROM OrderDetails od
+                JOIN Products pd ON pd.Id = od.ProductId
+                WHERE od.OrderId = @orderId;
+                """;
+
+            DataTable table = DatabaseHelper.ExecuteQuery(query, [new("@orderId", orderId)]);
+
+            foreach (DataRow row in table.Rows) {
+                Debug.WriteLine(row["Productid"]);
+                result.Add(new OrderItemModel {
+                    Product = new ProductModel() {
+                        Id = row["ProductId"]?.ToString() ?? string.Empty,
+                        ProductName = row["ProductName"]?.ToString() ?? String.Empty,
+                        Category = row["Category"]?.ToString() ?? String.Empty,
+                        ImportPrice = Convert.ToInt32(row["ImportPrice"]),
+                        Price = Convert.ToInt32(row["Price"]),
+                        Stock = Convert.ToInt32(row["Stock"])
+                    },
+                    Quantity = Convert.ToInt32(row["Quantity"])
                 });
             }
 

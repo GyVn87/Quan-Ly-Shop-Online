@@ -20,6 +20,7 @@ namespace Quan_Ly_Shop_Online.Views {
             _viewModel = viewModel;
             _viewModel.AddOrderRequested += OnAddOrderRequested;
             _viewModel.DeleteOrderRequested += OnDeleteOrderRequested;
+            _viewModel.EditOrderRequested += OnEditOrderRequested;
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e) {
@@ -33,6 +34,7 @@ namespace Quan_Ly_Shop_Online.Views {
 
             _viewModel.AddOrderRequested -= OnAddOrderRequested;
             _viewModel.DeleteOrderRequested -= OnDeleteOrderRequested;
+            _viewModel.EditOrderRequested -= OnEditOrderRequested;
             _viewModel = null;
         }
 
@@ -55,5 +57,16 @@ namespace Quan_Ly_Shop_Online.Views {
                 MessageBoxResult.No) == MessageBoxResult.Yes;
         }
 
+        private void OnEditOrderRequested(OrderModel order) {
+            if (_viewModel is null)
+                return;
+
+            var editorViewModel = new OrderEditorViewModel(order, _viewModel.OrderRepository, _viewModel.ProductRepository);
+            var dialog = new OrderEditorView(editorViewModel) {
+                Owner = Window.GetWindow(this)
+            };
+
+            dialog.ShowDialog();
+        }
     }
 }

@@ -14,11 +14,6 @@ namespace Quan_Ly_Shop_Online.Views {
 
         private readonly AddOrderViewModel _viewModel;
 
-        protected override void OnClosed(EventArgs e) {
-            _viewModel.CloseRequested -= OnCloseRequested;
-            base.OnClosed(e);
-        }
-
         private void OnCloseRequested(bool accepted) {
             DialogResult = accepted;
         }

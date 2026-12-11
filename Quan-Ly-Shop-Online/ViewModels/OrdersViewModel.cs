@@ -18,7 +18,7 @@ namespace Quan_Ly_Shop_Online.ViewModels {
             FilteredOrders.Filter = FilterOrder;
 
             AddNewOrderCommand = new RelayCommand(ExecuteAddOrder, _ => true);
-            EditOrderCommand = new RelayCommand(_ => { }, _ => true);
+            EditOrderCommand = new RelayCommand(ExecuteEditOrder, _ => true);
             DeleteOrderCommand = new RelayCommand(ExecuteDeleteOrder, _ => true);
 
             ReloadFromRepository();
@@ -69,7 +69,8 @@ namespace Quan_Ly_Shop_Online.ViewModels {
         public ICommand DeleteOrderCommand { get; }
 
         public event EventHandler? AddOrderRequested;
-        public event Func<OrderModel, bool> DeleteOrderRequested;
+        public event Func<OrderModel, bool>? DeleteOrderRequested;
+        public event Action<OrderModel>? EditOrderRequested;
 
         public ProductRepository ProductRepository => _productRepository;
         public OrderRepository OrderRepository => _orderRepository;
@@ -145,10 +146,17 @@ namespace Quan_Ly_Shop_Online.ViewModels {
             if (parameter is not OrderModel order)
                 return;
 
-            if (!DeleteOrderRequested.Invoke(order))
+            if (!DeleteOrderRequested?.Invoke(order) ?? true)
                 return;
 
             _orderRepository.Delete(order.Id);
+        }
+
+        private void ExecuteEditOrder(object parameter) {
+            if (parameter is not OrderModel order)
+                return;
+
+            EditOrderRequested?.Invoke(order);
         }
 
         private bool FilterOrder(object item) {

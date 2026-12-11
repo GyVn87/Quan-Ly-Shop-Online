@@ -45,7 +45,7 @@ namespace Quan_Ly_Shop_Online.ViewModels {
         public ICollectionView FilteredProducts { get; private set; }
 
         public event Action<bool>? CloseRequested;
-        public event Func<OrderItemModel, bool> DeleteItemConfirmationRequested;
+        public event Func<OrderItemModel, bool>? DeleteItemConfirmationRequested;
 
         public ICommand AddToCartCommand { get; }
         public ICommand CancelCommand { get; }
@@ -171,7 +171,7 @@ namespace Quan_Ly_Shop_Online.ViewModels {
             if (parameteter is not OrderItemModel item)
                 return;
 
-            if (!DeleteItemConfirmationRequested.Invoke(item))
+            if (!DeleteItemConfirmationRequested?.Invoke(item) ?? true)
                 return;
 
             _orderDetails.Remove(item);
