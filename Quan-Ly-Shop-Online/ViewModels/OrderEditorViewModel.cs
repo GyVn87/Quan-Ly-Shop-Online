@@ -9,16 +9,17 @@ using static Quan_Ly_Shop_Online.Models.OrderModel;
 
 namespace Quan_Ly_Shop_Online.ViewModels {
     public class OrderEditorViewModel : ViewModelBase {
-        public OrderEditorViewModel(OrderModel currentOrder, OrderRepository orderRepository, ProductRepository productRepository) {
+        public OrderEditorViewModel(OrderModel previousOrderState, OrderRepository orderRepository, ProductRepository productRepository) {
             _orderRepository = orderRepository;
             _productRepository = productRepository;
 
             AddToCartCommand = new RelayCommand(_ => ExecuteAddToCart(), _ => true);
             CancelCommand = new RelayCommand(_ => CloseRequested?.Invoke(false), _ => true);
-            SaveOrderCommand = new RelayCommand(_ => ExecuteSaveOrder(), CanExecuteSaveOrder);
+            SaveChangesCommand = new RelayCommand(_ => ExecuteSaveChanges(), CanExecuteSaveOrder);
             DeleteItemCommand = new RelayCommand(ExecuteDeleteItem, _ => true);
 
-            Initialize(currentOrder);
+            Initialize(previousOrderState);
+            _previousOrderState = previousOrderState;
             FilteredProducts = CollectionViewSource.GetDefaultView(_products);
             FilteredProducts.Filter = MatchesFilter;
         }
@@ -33,6 +34,8 @@ namespace Quan_Ly_Shop_Online.ViewModels {
 
         private readonly OrderRepository _orderRepository;
         private readonly ProductRepository _productRepository;
+
+        private OrderModel _previousOrderState;
 
         private string _errorMessage = string.Empty;
         private string _customerName = string.Empty;
@@ -49,7 +52,7 @@ namespace Quan_Ly_Shop_Online.ViewModels {
 
         public ICommand AddToCartCommand { get; }
         public ICommand CancelCommand { get; }
-        public ICommand SaveOrderCommand { get; }
+        public ICommand SaveChangesCommand { get; }
         public ICommand DeleteItemCommand { get; }
 
         public ObservableCollection<OrderItemModel> OrderDetails => _orderDetails;
@@ -112,7 +115,7 @@ namespace Quan_Ly_Shop_Online.ViewModels {
 
         public int TotalPrice => _orderDetails.Sum(item => item.LineTotal);
 
-        private void Initialize(OrderModel currentOrder) {
+        private void Initialize(OrderModel previousOrderState) {
             _orderDetails.Clear();
             _products.Clear();
 
@@ -120,10 +123,10 @@ namespace Quan_Ly_Shop_Online.ViewModels {
             foreach (var product in latestProducts)
                 _products.Add(product);
 
-            CustomerName = currentOrder.CustomerName;
-            OrderStatus = currentOrder.Status;
+            CustomerName = previousOrderState.CustomerName;
+            OrderStatus = previousOrderState.Status;
 
-            var items = _orderRepository.GetDetails(currentOrder.Id);
+            var items = _orderRepository.GetDetails(previousOrderState.Id);
             foreach (var item in items) {
                 _orderDetails.Add(item);
             }
@@ -166,15 +169,19 @@ namespace Quan_Ly_Shop_Online.ViewModels {
             ProductQuantity = 0;
         }
 
-        private void ExecuteSaveOrder() {
-            string newOrderId = _orderRepository.CreateOrder(CustomerName, TotalPrice, OrderStatus, OrderDetails);
-            if (!string.IsNullOrEmpty(newOrderId)) {
-                CloseRequested?.Invoke(true);
-            }
+        private void ExecuteSaveChanges() {
+            OrderModel newState = new() {
+                Id = _previousOrderState.Id,
+                CustomerName = CustomerName,
+                TotalPrice = TotalPrice,
+                PurchaseDate = _previousOrderState.PurchaseDate,
+                Status = OrderStatus
+            };
+            _orderRepository.Update(_previousOrderState.Id, newState, _orderDetails.ToList());
+            CloseRequested?.Invoke(true);
         }
 
-        private bool CanExecuteSaveOrder(object parDeleteOrderCommandameter) => _orderDetails.Count > 0
-                                                           && !string.IsNullOrWhiteSpace(CustomerName);
+        private bool CanExecuteSaveOrder(object parDeleteOrderCommandameter) => !string.IsNullOrWhiteSpace(CustomerName);
 
         private void ExecuteDeleteItem(object parameteter) {
             if (parameteter is not OrderItemModel item)

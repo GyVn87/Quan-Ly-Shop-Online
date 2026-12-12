@@ -5,7 +5,6 @@ namespace Quan_Ly_Shop_Online.Models {
     public class OrderItemModel : INotifyPropertyChanged {
         private int _quantity;
 
-        public OrderModel? Order { get; set; }
         public ProductModel? Product { get; set; }
         public int Quantity {
             get => _quantity;
@@ -18,7 +17,6 @@ namespace Quan_Ly_Shop_Online.Models {
                 OnPropertyChanged(nameof(LineTotal));
             }
         }
-        public string OrderId => Order?.Id ?? string.Empty;
         public string ProductId => Product?.Id ?? string.Empty;
         public int LineTotal => Quantity * (Product?.Price ?? 0);
 

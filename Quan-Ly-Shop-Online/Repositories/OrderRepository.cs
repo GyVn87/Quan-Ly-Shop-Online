@@ -5,11 +5,17 @@ using Quan_Ly_Shop_Online.Helpers;
 using Quan_Ly_Shop_Online.Models;
 using System.Data;
 using System.Diagnostics;
-using System.Net.WebSockets;
+using System.Transactions;
 using static Quan_Ly_Shop_Online.Models.OrderModel;
 
 namespace Quan_Ly_Shop_Online.Repositories {
     public class OrderRepository {
+        private readonly ProductRepository _productRepository;
+
+        public OrderRepository(ProductRepository productRepository) {
+            _productRepository = productRepository;
+        }
+
         public List<OrderModel> GetAll() {
             List<OrderModel> result = new();
             const string query = """
@@ -84,32 +90,10 @@ namespace Quan_Ly_Shop_Online.Repositories {
                     throw new InvalidOperationException("Không thể lấy được mã đơn hàng vừa tạo");
                 newOrderId = orderIdObject.ToString() ?? string.Empty;
 
-                const string insertDetailQuery = """
-                    INSERT INTO OrderDetails (OrderId, ProductId, Quantity)
-                    VALUES (@orderId, @productId, @quantity);
-                """;
-                const string updateStockQuery = """
-                    UPDATE Products
-                    SET Stock = Stock - @quantity
-                    WHERE Id = @productId AND Stock >= @Quantity;
-                """;
                 foreach (OrderItemModel item in detailsList) {
-                    using var insertDetailCommand = new SqlCommand(insertDetailQuery, connection, transaction);
-                    insertDetailCommand.Parameters.AddRange([
-                        new("@orderId", newOrderId),
-                        new("@productId", item.ProductId),
-                        new("@quantity", item.Quantity),
-                    ]);
-                    insertDetailCommand.ExecuteNonQuery();
-
-                    using var updateStockCommand = new SqlCommand(updateStockQuery, connection, transaction);
-                    updateStockCommand.Parameters.AddRange([
-                        new("@quantity", item.Quantity),
-                        new("@productId", item.ProductId)
-                    ]);
-                    int affectedRows = updateStockCommand.ExecuteNonQuery();
-                    if (affectedRows == 0)
-                        throw new InvalidOperationException($"Sản phẩm '{item!.Product!.ProductName}' không đủ tồn kho.");
+                    InsertNewOrderDetail(newOrderId, item, connection, transaction);
+                    if (status != OrderStatus.Cancelled)
+                        _productRepository.DeduceStock(item.ProductId, item.Quantity, connection, transaction);
                 }
 
                 return newOrderId;
@@ -120,7 +104,72 @@ namespace Quan_Ly_Shop_Online.Repositories {
             return newOrderId;
         }
 
-        public bool Update(string id, OrderModel updatedOrder) {
+        public bool Update(string orderId, OrderModel updatedOrder, List<OrderItemModel> updatedDetails) {
+            bool result = DatabaseHelper.ExecuteTransaction((connection, transaction) => {
+                var (previousStatus, previousDetailDetails) = LoadCurrentOrderSnapshot(orderId, connection, transaction);
+
+                var oldReserved = BuildItemsDictionary(previousStatus, previousDetailDetails);
+                var newReserved = BuildItemsDictionary(updatedOrder.Status, updatedDetails);
+                var allProductIds = oldReserved.Keys.Union(newReserved.Keys);
+
+                foreach (string productId in allProductIds) {
+                    oldReserved.TryGetValue(productId, out int oldQuantity);
+                    newReserved.TryGetValue(productId, out int newQuantity);
+
+                    int delta = oldQuantity - newQuantity;
+                    if (delta > 0)
+                        _productRepository.RestoreStock(productId, delta, connection, transaction);
+                    else if (delta < 0)
+                        _productRepository.DeduceStock(productId, -delta, connection, transaction);
+                };
+
+                ReplaceOrderDetails(orderId, updatedDetails, connection, transaction);
+                UpdateOrderInformation(orderId, updatedOrder, connection, transaction);
+
+                return true;
+            });
+
+            if (result) {
+                ShopEvents.NotifyOrdersChanged();
+                ShopEvents.NotifyProductsChanged();
+            }
+            return result;
+        }
+
+        public bool Delete(OrderModel order) {
+            bool result = DatabaseHelper.ExecuteTransaction((connection, transaction) => {
+                if (order.Status != OrderStatus.Cancelled)
+                    RestoreStockForOrder(order.Id, connection, transaction);
+
+                const string deleteDetailsSql = """
+                    DELETE FROM OrderDetails
+                    WHERE OrderId = @orderId;
+                    """;
+                using (var deleteDetailsCmd = new SqlCommand(deleteDetailsSql, connection, transaction)) {
+                    deleteDetailsCmd.Parameters.Add(new("@OrderId", order.Id));
+                    deleteDetailsCmd.ExecuteNonQuery();
+                }
+
+                const string deleteOrderSql = """
+                    DELETE FROM Orders
+                    WHERE Id = @orderId;
+                    """;
+                using (var deleteOrderCmd = new SqlCommand(deleteOrderSql, connection, transaction)) {
+                    deleteOrderCmd.Parameters.Add(new("@OrderId", order.Id));
+                    deleteOrderCmd.ExecuteNonQuery();
+                }
+
+                return true;
+            });
+
+            if (result) {
+                ShopEvents.NotifyOrdersChanged();
+                ShopEvents.NotifyProductsChanged();
+            }
+            return result;
+        }
+
+        private bool UpdateOrderInformation(string id, OrderModel updatedOrder, SqlConnection connection, SqlTransaction transaction) {
             const string query = """
                 UPDATE Orders
                 SET CustomerName = @customerName,
@@ -137,45 +186,69 @@ namespace Quan_Ly_Shop_Online.Repositories {
                 new("@status", (int)updatedOrder.Status)
             ];
 
-            bool isSuccess = DatabaseHelper.ExecuteNonQuery(query, queryParameters) > 0;
-            if (isSuccess)
-                ShopEvents.NotifyOrdersChanged();
+            bool isSuccess;
+            using (var updateCmd = new SqlCommand(query, connection, transaction)) {
+                updateCmd.Parameters.AddRange(queryParameters);
+                isSuccess = updateCmd.ExecuteNonQuery() > 0;
+            }
             return isSuccess;
         }
 
-        public bool Delete(string id) {
-            bool result = DatabaseHelper.ExecuteTransaction((connection, transaction) => {
-                RestoreStockForOrder(id, connection, transaction);
-
-                const string deleteDetailsSql = """
-                    DELETE FROM OrderDetails
-                    WHERE OrderId = @orderId;
-                    """;
-                using (var deleteDetailsCmd = new SqlCommand(deleteDetailsSql, connection, transaction)) {
-                    deleteDetailsCmd.Parameters.Add(new("@OrderId", id));
-                    deleteDetailsCmd.ExecuteNonQuery();
-                }
-
-                const string deleteOrderSql = """
-                    DELETE FROM Orders
-                    WHERE Id = @orderId;
-                    """;
-                using (var deleteOrderCmd = new SqlCommand(deleteOrderSql, connection, transaction)) {
-                    deleteOrderCmd.Parameters.Add(new("@OrderId", id));
-                    deleteOrderCmd.ExecuteNonQuery();
-                }
-
-                return true;
-            });
-
-            if (result) {
-                ShopEvents.NotifyOrdersChanged();
-                ShopEvents.NotifyProductsChanged();
-            }
-            return result;
+        private void InsertNewOrderDetail(string orderId, OrderItemModel detail, SqlConnection connection, SqlTransaction transaction) {
+            const string insertDetailQuery = """
+                INSERT INTO OrderDetails (OrderId, ProductId, Quantity)
+                VALUES (@orderId, @productId, @quantity);
+                """;
+            using var insertDetailCommand = new SqlCommand(insertDetailQuery, connection, transaction);
+            insertDetailCommand.Parameters.AddRange([
+                new("@orderId", orderId),
+                new("@productId", detail.ProductId),
+                new("@quantity", detail.Quantity),
+            ]);
+            int affectedRows = insertDetailCommand.ExecuteNonQuery();
+            if (affectedRows == 0)
+                throw new InvalidOperationException($"Xảy ra lỗi khi thêm chi tiết đơn hàng cho đơn hàng {orderId} và sản phẩm {detail.ProductId}");
         }
 
-        private static void RestoreStockForOrder(string orderId, SqlConnection connection, SqlTransaction transaction) {
+        private void ReplaceOrderDetails(string orderId, List<OrderItemModel> newDetails, SqlConnection connection, SqlTransaction transaction) {
+            const string deleteQuery = """
+                DELETE FROM OrderDetails
+                WHERE OrderId = @orderId;
+                """;
+            using (var deleteCmd = new SqlCommand(deleteQuery, connection, transaction)) {
+                deleteCmd.Parameters.Add(new("@orderId", orderId));
+                deleteCmd.ExecuteNonQuery();
+            }
+            foreach (OrderItemModel detail in newDetails)
+                InsertNewOrderDetail(orderId, detail, connection, transaction);
+        }
+
+        private (OrderStatus status, List<(string ProductId, int Quantity)> details) LoadCurrentOrderSnapshot(string orderId, SqlConnection connection, SqlTransaction transaction) {
+            OrderStatus status; 
+            const string getCurrentOrderQuery = """
+                SELECT Status
+                FROM Orders
+                WHERE Id = @orderId;
+                """;
+            using (var getCurrentOrderCmd = new SqlCommand(getCurrentOrderQuery, connection, transaction)) {
+                getCurrentOrderCmd.Parameters.Add(new("@orderId", orderId));
+                object? rawStatus = getCurrentOrderCmd.ExecuteScalar();
+                if (rawStatus is null)
+                    throw new InvalidOperationException($"Không tìm thấy đơn hàng {orderId}");
+                status = (OrderStatus)rawStatus;
+            };
+
+            var details = GetOrderDetail(orderId, connection, transaction);
+            return (status, details);
+        }
+
+        private void RestoreStockForOrder(string orderId, SqlConnection connection, SqlTransaction transaction) {
+            var items = GetOrderDetail(orderId, connection, transaction);
+            foreach (var (productId, quantity) in items)
+                _productRepository.RestoreStock(productId, quantity, connection, transaction);
+        }
+
+        private List<(string ProductId, int Quantity)> GetOrderDetail(string orderId, SqlConnection connection, SqlTransaction transaction) {
             const string selectDetailsSql = """
                             SELECT ProductId, Quantity
                             FROM OrderDetails
@@ -189,20 +262,25 @@ namespace Quan_Ly_Shop_Online.Repositories {
                     items.Add((reader.GetString(0), reader.GetInt32(1)));
                 }
             }
+            return items;
+        }
 
-            const string restoreStockSql = """
-                            UPDATE Products
-                            SET Stock = Stock + @quantity
-                            WHERE Id = @productId;
-                          """;
-            foreach (var (productId, quantity) in items) {
-                using var restoreCmd = new SqlCommand(restoreStockSql, connection, transaction);
-                restoreCmd.Parameters.AddRange([
-                    new("@quantity", quantity),
-                    new("@productId", productId)
-                ]);  
-                restoreCmd.ExecuteNonQuery();
+        private Dictionary<string, int> BuildItemsDictionary(OrderStatus status, List<(string ProductId, int Quantity)> details) {
+            Dictionary<string, int> items = new();
+            if (status != OrderStatus.Cancelled) {
+                foreach (var detail in details) 
+                    items.Add(detail.ProductId, detail.Quantity);
             }
+            return items;
+        }
+        
+        private Dictionary<string, int> BuildItemsDictionary(OrderStatus status, List<OrderItemModel> details) {
+            Dictionary<string, int> items = new();
+            if (status != OrderStatus.Cancelled) {
+                foreach (var detail in details) 
+                    items.Add(detail.ProductId, detail.Quantity);
+            }
+            return items;
         }
     }
 }

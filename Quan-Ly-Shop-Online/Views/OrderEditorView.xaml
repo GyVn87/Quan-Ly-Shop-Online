@@ -263,8 +263,8 @@
                             Style="{StaticResource SecondaryButtonStyle}"
                             Template="{StaticResource RoundedButtonTemplate}"/>
                     <Button Padding="18,7"
-                            Command="{Binding SaveOrderCommand}"
-                            Content="Lưu đơn hàng"
+                            Command="{Binding SaveChangesCommand}"
+                            Content="Lưu thay đổi"
                             Style="{StaticResource PrimaryButtonStyle}"
                             Template="{StaticResource RoundedButtonTemplate}"/>
                 </StackPanel>

@@ -91,5 +91,54 @@ namespace Quan_Ly_Shop_Online.Repositories {
                 ShopEvents.NotifyProductsChanged();
             return isSuccess;
         }
+
+        public void RestoreStock(string productId, int quantity, SqlConnection connection, SqlTransaction transaction) {
+            if (quantity == 0)
+                return;
+            if (quantity < 0)
+                throw new InvalidOperationException($"Lỗi: Số lượng cộng là âm");
+
+            int affectedRows = 0;
+            const string query = """
+                UPDATE Products
+                SET Stock = Stock + @quantity
+                WHERE Id = @productId;
+                """;
+            using (var restoreCmd = new SqlCommand(query, connection, transaction)) {
+                restoreCmd.Parameters.AddRange([
+                    new("@quantity", quantity),
+                    new("@productId", productId)
+                ]);
+                affectedRows = restoreCmd.ExecuteNonQuery();
+            }
+            
+            if (affectedRows == 0)
+                throw new InvalidOperationException($"Lỗi: Không tìm thấy sản phẩm cần cộng");
+
+        }
+
+        public void DeduceStock(string productId, int quantity, SqlConnection connection, SqlTransaction transaction) {
+            if (quantity == 0)
+                return;
+            if (quantity < 0)
+                throw new InvalidOperationException($"Lỗi: Số lượng trừ là âm");
+
+            int affectedRows = 0;
+            const string query = """
+                UPDATE Products
+                SET Stock = Stock - @quantity
+                WHERE Id = @productId AND Stock >= @quantity;
+                """;
+            using (var deduceCmd = new SqlCommand(query, connection, transaction)) {
+                deduceCmd.Parameters.AddRange([
+                    new("@quantity", quantity),
+                    new("@productId", productId)
+                ]);
+                affectedRows = deduceCmd.ExecuteNonQuery();
+            }
+
+            if (affectedRows == 0)
+                throw new InvalidOperationException($"Lỗi: Không tìm thấy sản phẩm cần trừ kho, hoặc số lượng tồn kho ít hơn số lượng cần trừ");
+        }
     }
 }

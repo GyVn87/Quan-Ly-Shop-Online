@@ -14,7 +14,7 @@ public class MainViewModel : ViewModelBase {
     public MainViewModel(UserModel currentUser) {
         CurrentUser = currentUser;
         _productRepository = new();
-        _orderRepository = new();
+        _orderRepository = new(_productRepository);
         
         Dashboard = new DashboardViewModel(_productRepository);
         Goods = new GoodsViewModel(_productRepository);

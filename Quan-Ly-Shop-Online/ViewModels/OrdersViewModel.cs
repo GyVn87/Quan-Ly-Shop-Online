@@ -149,7 +149,7 @@ namespace Quan_Ly_Shop_Online.ViewModels {
             if (!DeleteOrderRequested?.Invoke(order) ?? true)
                 return;
 
-            _orderRepository.Delete(order.Id);
+            _orderRepository.Delete(order);
         }
 
         private void ExecuteEditOrder(object parameter) {
