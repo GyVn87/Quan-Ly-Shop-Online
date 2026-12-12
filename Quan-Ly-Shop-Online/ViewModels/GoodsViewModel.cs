@@ -151,10 +151,11 @@ public class GoodsViewModel : ViewModelBase {
             return;
 
         try {
-            if (!_productRepository.Delete(product.Id)) {
+            if (!_productRepository.Delete(product.Id)) 
                 ErrorMessage = "Hàng hóa không còn tồn tại. Vui lòng kiểm tra lại danh sách.";
-                ReloadFromRepository();
-            }
+        }
+        catch (SqlException ex) when (ex.Number == 547) {
+            ErrorMessage = "Không thể xóa hàng hóa này vì đã có trong đơn hàng.";
         }
         catch (SqlException) {
             ErrorMessage = "Không thể xóa hàng hóa. Vui lòng kiểm tra kết nối cơ sở dữ liệu và thử lại.";
