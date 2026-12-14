@@ -1,6 +1,8 @@
 using Quan_Ly_Shop_Online.Models;
 using Quan_Ly_Shop_Online.Repositories;
 using System.Collections.ObjectModel;
+using System.IO;
+using Microsoft.Data.SqlClient;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
@@ -9,7 +11,6 @@ namespace Quan_Ly_Shop_Online.ViewModels;
 
 public class AddProductViewModel : ViewModelBase {
     private readonly ProductRepository _productRepository;
-    private const int MaximumImageCount = 3;
     private string _productName = string.Empty;
     private string _description = string.Empty;
     private string _importPrice = string.Empty;
@@ -22,26 +23,19 @@ public class AddProductViewModel : ViewModelBase {
         _productRepository = productRepository;
 
         Categories = [];
-        ImagePaths = [];
-        EmptyImageSlots = [0, 1, 2];
+        Images = new ProductImagesViewModel();
 
         UpdateCategories();
 
-        SelectImagesCommand = new RelayCommand(RequestImageSelection, _ => ImagePaths.Count < MaximumImageCount);
-        RemoveImageCommand = new RelayCommand(RemoveImage, parameter => parameter is string);
         IncreaseQuantityCommand = new RelayCommand(_ => ChangeQuantity(1), _ => true);
         DecreaseQuantityCommand = new RelayCommand(_ => ChangeQuantity(-1), _ => true);
         CancelCommand = new RelayCommand(_ => CloseRequested?.Invoke(false), _ => true);
         SubmitCommand = new RelayCommand(Submit, _ => true);
     }
 
-    public event EventHandler? SelectImagesRequested;
     public event Action<bool>? CloseRequested;
-    public ObservableCollection<string> ImagePaths { get; }
-    public ObservableCollection<int> EmptyImageSlots { get; }
+    public ProductImagesViewModel Images { get; }
     public ObservableCollection<string> Categories { get; }
-    public ICommand SelectImagesCommand { get; }
-    public ICommand RemoveImageCommand { get; }
     public ICommand IncreaseQuantityCommand { get; }
     public ICommand DecreaseQuantityCommand { get; }
     public ICommand CancelCommand { get; }
@@ -89,22 +83,6 @@ public class AddProductViewModel : ViewModelBase {
         }
     }
 
-    public void AddImages(IEnumerable<string> paths) {
-        foreach (var path in paths.Where(path => !ImagePaths.Contains(path))) {
-            if (ImagePaths.Count >= MaximumImageCount) {
-                break;
-            }
-
-            ImagePaths.Add(path);
-        }
-
-        RefreshImageSlots();
-    }
-
-    public void ShowImageError(string message) {
-        ErrorMessage = message;
-    }
-
     private void SetValue(ref string field, string value, [CallerMemberName] string? propertyName = null) {
         if (field == value) {
             return;
@@ -113,27 +91,6 @@ public class AddProductViewModel : ViewModelBase {
         field = value;
         ErrorMessage = string.Empty;
         OnPropertyChanged(propertyName);
-    }
-
-    private void RequestImageSelection(object parameter) {
-        SelectImagesRequested?.Invoke(this, EventArgs.Empty);
-    }
-
-    private void RemoveImage(object parameter) {
-        if (parameter is string path) {
-            ImagePaths.Remove(path);
-            RefreshImageSlots();
-        }
-    }
-
-    private void RefreshImageSlots() {
-        EmptyImageSlots.Clear();
-
-        for (var index = ImagePaths.Count; index < MaximumImageCount; index++) {
-            EmptyImageSlots.Add(index);
-        }
-
-        CommandManager.InvalidateRequerySuggested();
     }
 
     private void ChangeQuantity(int difference) {
@@ -147,12 +104,12 @@ public class AddProductViewModel : ViewModelBase {
             return;
         }
 
-        if (!TryReadAmount(ImportPrice, out var purchasePrice) || purchasePrice < 0) {
+        if (!TryReadAmount(ImportPrice, out var purchasePrice) || purchasePrice < 0 || purchasePrice > int.MaxValue || purchasePrice != decimal.Truncate(purchasePrice)) {
             ErrorMessage = "Giá nhập phải là một số hợp lệ và không âm.";
             return;
         }
 
-        if (!TryReadAmount(SalePrice, out var salePrice) || salePrice < 0) {
+        if (!TryReadAmount(SalePrice, out var salePrice) || salePrice < 0 || salePrice > int.MaxValue || salePrice != decimal.Truncate(salePrice)) {
             ErrorMessage = "Giá bán phải là một số hợp lệ và không âm.";
             return;
         }
@@ -171,14 +128,21 @@ public class AddProductViewModel : ViewModelBase {
 
         ProductModel newProduct = new() {
             ProductName = this.ProductName,
-            ImportPrice = Convert.ToInt32(this.ImportPrice),
-            Price = Convert.ToInt32(this.SalePrice),
+            ImportPrice = decimal.ToInt32(purchasePrice),
+            Price = decimal.ToInt32(salePrice),
             Category = this.Category,
-            Stock = Convert.ToInt32(this.Quantity)
+            Stock = quantity
         };
-        _productRepository.Add(newProduct);
-
-        CloseRequested?.Invoke(true);
+        try {
+            _productRepository.Add(newProduct, Images.ImagePaths.ToList());
+            CloseRequested?.Invoke(true);
+        }
+        catch (SqlException) {
+            ErrorMessage = "Không thể lưu hàng hóa. Vui lòng kiểm tra cơ sở dữ liệu và thử lại.";
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) {
+            ErrorMessage = ex.Message;
+        }
     }
 
     private static bool TryReadAmount(string value, out decimal amount) {

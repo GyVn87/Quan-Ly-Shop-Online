@@ -1,4 +1,6 @@
 using System.Collections.ObjectModel;
+using System.IO;
+using Quan_Ly_Shop_Online.Services;
 using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
@@ -21,6 +23,7 @@ public class ProductDetailViewModel : ViewModelBase {
         _productRepository = productRepository;
 
         ProductId = product.Id;
+        Images = new ProductImagesViewModel(ProductImageStorage.ReadPaths(product.ProductImage).Select(ProductImageStorage.ResolvePath));
         _productName = product.ProductName;
         _category = product.Category;
         _importPrice = product.ImportPrice.ToString(CultureInfo.CurrentCulture);
@@ -35,6 +38,7 @@ public class ProductDetailViewModel : ViewModelBase {
 
     public event Action<bool>? CloseRequested;
     public string ProductId { get; }
+    public ProductImagesViewModel Images { get; }
     public ObservableCollection<string> Categories { get; }
     public ICommand SaveCommand { get; }
     public ICommand CancelCommand { get; }
@@ -116,13 +120,16 @@ public class ProductDetailViewModel : ViewModelBase {
         };
 
         try {
-            if (!_productRepository.Update(ProductId, updatedProduct)) {
+            if (!_productRepository.Update(ProductId, updatedProduct, Images.ImagePaths.ToList())) {
                 ErrorMessage = "Hàng hóa không còn tồn tại. Vui lòng đóng cửa sổ và kiểm tra lại danh sách.";
                 return;
             }
 
             ErrorMessage = string.Empty;
             CloseRequested?.Invoke(true);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException) {
+            ErrorMessage = ex.Message;
         }
         catch (SqlException) {
             ErrorMessage = "Không thể lưu hàng hóa. Vui lòng kiểm tra kết nối cơ sở dữ liệu và thử lại.";
